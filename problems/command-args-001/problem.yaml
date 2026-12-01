@@ -101,7 +101,7 @@
       "id": "greeting-line",
       "kind": "logs",
       "points": 1,
-      "feedback": "app 로그에 환경 변수로 만든 Hello, CKAD! 한 줄이 있어야 합니다. 작은따옴표 안에서는 변수가 확장되지 않습니다.",
+      "feedback": "app 로그에 Hello, CKAD! 한 줄이 있어야 합니다. 작은따옴표 안에서는 변수가 확장되지 않습니다.",
       "target": {
         "api_version": "apps/v1",
         "kind": "Deployment",
@@ -124,7 +124,7 @@
       "id": "release-line",
       "kind": "logs",
       "points": 1,
-      "feedback": "app 로그에 환경 변수 RELEASE로 만든 release=v2 한 줄이 있어야 합니다.",
+      "feedback": "app 로그에 release=v2 한 줄이 있어야 합니다. 변수는 큰따옴표 안에서 확장되며 작은따옴표 안에서는 확장되지 않습니다.",
       "target": {
         "api_version": "apps/v1",
         "kind": "Deployment",

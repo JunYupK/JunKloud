@@ -122,6 +122,9 @@ var mock02Phrases = map[string][]string{
 		"`args`",
 		"`Hello, CKAD!`",
 		"`release=v2`",
+		"loop that runs forever",
+		"only the log lines are graded",
+		"3-second window, 60-second limit",
 		"Each requirement is worth 1 point",
 	},
 	"native-sidecar-001": {

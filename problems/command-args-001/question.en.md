@@ -2,7 +2,7 @@ Deployment `greeter` in `${namespace}` has a Pod that keeps crashing: its comman
 
 - environment variables `GREETING=Hello`, `TARGET=CKAD` and `RELEASE=v2`;
 - `command` is exactly `["sh", "-c"]`, with the script passed in `args`;
-- a loop that, every 2 seconds, prints the two complete log lines `Hello, CKAD!` and `release=v2`, using the variables;
+- a loop that runs forever and prints the two complete log lines `Hello, CKAD!` and `release=v2`, for example every 2 seconds (printing them from the variables is the intended way; only the log lines are graded);
 - a Pod that stays running, so the Deployment becomes Ready.
 
-Each requirement is worth 1 point: the environment variables; `command` and `args`; a stable Ready Deployment (60-second limit); the line `Hello, CKAD!`; the line `release=v2` (30 seconds each, after Ready).
+Each requirement is worth 1 point: the environment variables; `command` and `args`; a stable Ready Deployment (3-second window, 60-second limit); the line `Hello, CKAD!`; the line `release=v2` (30 seconds each, after Ready).
