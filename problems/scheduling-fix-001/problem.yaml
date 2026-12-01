@@ -1,0 +1,439 @@
+{
+  "schema_version": 1,
+  "id": "scheduling-fix-001",
+  "version": "1.0.0",
+  "title": "Fix a Deployment whose Pods stay Pending",
+  "domain": "observability",
+  "difficulty": "medium",
+  "type": "troubleshoot",
+  "tags": [
+    "observability",
+    "scheduling"
+  ],
+  "competencies": [
+    "Diagnose Pending Pods from events and scheduling constraints"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-scheduling-fix-001-a",
+      "jk-scheduling-fix-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "500m",
+    "memory": "192Mi"
+  },
+  "criteria": [
+    {
+      "id": "node-selector",
+      "kind": "field",
+      "points": 1,
+      "feedback": "Deployment reports의 Pod 템플릿에 nodeSelector `kubernetes.io/os`가 노드가 실제로 가진 값이어야 합니다. `kubectl get nodes --show-labels`로 노드의 레이블 값을 확인하세요.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "reports"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.template.spec.nodeSelector['kubernetes.io/os']",
+            "equals": "linux"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cpu-request",
+      "kind": "field",
+      "points": 1,
+      "feedback": "컨테이너 app의 CPU requests는 100m이어야 합니다. 요청이 노드의 할당 가능량보다 크면 Pod는 Insufficient cpu로 Pending에 머뭅니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "reports"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.template.spec.containers[name=app].resources.requests.cpu",
+            "equals": "100m"
+          }
+        ]
+      }
+    },
+    {
+      "id": "memory-request",
+      "kind": "field",
+      "points": 1,
+      "feedback": "컨테이너 app의 memory requests는 64Mi여야 합니다. 요청이 노드의 할당 가능량보다 크면 Pod는 Insufficient memory로 Pending에 머뭅니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "reports"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.template.spec.containers[name=app].resources.requests.memory",
+            "equals": "64Mi"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "nodeSelector와 requests를 고친 뒤 replica 2개가 모두 스케줄되어 10초 동안 Ready여야 합니다. 앞의 세 항목(nodeSelector, CPU, memory requests) 중 하나라도 틀리면 이 항목은 선행 조건 미충족으로 실패합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "reports"
+      },
+      "args": {
+        "replicas": 2
+      },
+      "depends_on": [
+        "node-selector",
+        "cpu-request",
+        "memory-request"
+      ],
+      "timeout": "90s"
+    },
+    {
+      "id": "started",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "스케줄된 모든 app Pod가 `report-runner started` 한 줄을 출력해야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "reports"
+      },
+      "args": {
+        "container": "app",
+        "pods": "all",
+        "matches": [
+          "(?m)^report-runner started$"
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "30s"
+    },
+    {
+      "id": "event-reason",
+      "kind": "file",
+      "points": 1,
+      "feedback": "answers/scheduling.txt의 한 줄에는 FailedScheduling 이벤트의 Reason(한 단어)만 적어야 합니다. `kubectl describe pod`의 Events 표나 `kubectl get events`의 REASON 열에서 읽을 수 있습니다.",
+      "args": {
+        "path": "answers/scheduling.txt",
+        "format": "text",
+        "matches": [
+          "^\\s*FailedScheduling\\s*$"
+        ]
+      }
+    },
+    {
+      "id": "event-cause",
+      "kind": "file",
+      "points": 1,
+      "feedback": "answers/scheduling.txt에는 제공된 상태의 Pod가 처음 스케줄에 실패한 이유, 즉 이벤트 메시지에서 노드가 만족하지 못한 Pod 조건(node selector/affinity)이 들어 있어야 합니다. 나중에 보이는 Insufficient cpu/memory는 selector를 고친 뒤의 이유입니다.",
+      "args": {
+        "path": "answers/scheduling.txt",
+        "format": "text",
+        "matches": [
+          "(?i)(affinity/selector|node selector|nodeselector)"
+        ]
+      }
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/reports.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/reports.yaml"
+      }
+    },
+    {
+      "kind": "file",
+      "args": {
+        "source": "solution/scheduling.txt",
+        "path": "answers/scheduling.txt"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "selector-only",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/selector-only.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "solution/scheduling.txt",
+            "path": "answers/scheduling.txt"
+          }
+        }
+      ],
+      "expected": {
+        "node-selector": "PASS",
+        "cpu-request": "FAIL",
+        "memory-request": "FAIL",
+        "ready": "FAIL",
+        "started": "FAIL",
+        "event-reason": "PASS",
+        "event-cause": "PASS"
+      },
+      "expected_score": 3
+    },
+    {
+      "id": "requests-only",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/requests-only.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "solution/scheduling.txt",
+            "path": "answers/scheduling.txt"
+          }
+        }
+      ],
+      "expected": {
+        "node-selector": "FAIL",
+        "cpu-request": "PASS",
+        "memory-request": "PASS",
+        "ready": "FAIL",
+        "started": "FAIL",
+        "event-reason": "PASS",
+        "event-cause": "PASS"
+      },
+      "expected_score": 4
+    },
+    {
+      "id": "memory-too-large",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/memory-too-large.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "solution/scheduling.txt",
+            "path": "answers/scheduling.txt"
+          }
+        }
+      ],
+      "expected": {
+        "node-selector": "PASS",
+        "cpu-request": "PASS",
+        "memory-request": "FAIL",
+        "ready": "FAIL",
+        "started": "FAIL",
+        "event-reason": "PASS",
+        "event-cause": "PASS"
+      },
+      "expected_score": 4
+    },
+    {
+      "id": "selector-removed",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "${namespace}",
+                "name": "reports"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/selector-removed.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "solution/scheduling.txt",
+            "path": "answers/scheduling.txt"
+          }
+        }
+      ],
+      "expected": {
+        "node-selector": "FAIL",
+        "cpu-request": "PASS",
+        "memory-request": "PASS",
+        "ready": "FAIL",
+        "started": "FAIL",
+        "event-reason": "PASS",
+        "event-cause": "PASS"
+      },
+      "expected_score": 4
+    },
+    {
+      "id": "wrong-reason",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "solution/reports.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "cases/reason-insufficient.txt",
+            "path": "answers/scheduling.txt"
+          }
+        }
+      ],
+      "expected": {
+        "node-selector": "PASS",
+        "cpu-request": "PASS",
+        "memory-request": "PASS",
+        "ready": "PASS",
+        "started": "PASS",
+        "event-reason": "PASS",
+        "event-cause": "FAIL"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "no-answer-file",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "solution/reports.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "node-selector": "PASS",
+        "cpu-request": "PASS",
+        "memory-request": "PASS",
+        "ready": "PASS",
+        "started": "PASS",
+        "event-reason": "FAIL",
+        "event-cause": "FAIL"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "alternative-recreated",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "${namespace}",
+                "name": "reports"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-recreated.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "solution/scheduling.txt",
+            "path": "answers/scheduling.txt"
+          }
+        }
+      ],
+      "expected": {
+        "node-selector": "PASS",
+        "cpu-request": "PASS",
+        "memory-request": "PASS",
+        "ready": "PASS",
+        "started": "PASS",
+        "event-reason": "PASS",
+        "event-cause": "PASS"
+      },
+      "expected_score": 7
+    },
+    {
+      "id": "alternative-equivalent-values",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-equivalent-values.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "cases/reason-loose.txt",
+            "path": "answers/scheduling.txt"
+          }
+        }
+      ],
+      "expected": {
+        "node-selector": "PASS",
+        "cpu-request": "PASS",
+        "memory-request": "PASS",
+        "ready": "PASS",
+        "started": "PASS",
+        "event-reason": "PASS",
+        "event-cause": "PASS"
+      },
+      "expected_score": 7
+    }
+  ],
+  "initial_expected": {
+    "node-selector": "FAIL",
+    "cpu-request": "FAIL",
+    "memory-request": "FAIL",
+    "ready": "FAIL",
+    "started": "FAIL",
+    "event-reason": "FAIL",
+    "event-cause": "FAIL"
+  },
+  "initial_score": 0
+}

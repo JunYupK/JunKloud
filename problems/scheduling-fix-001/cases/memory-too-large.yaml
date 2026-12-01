@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reports
+  namespace: ${namespace}
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: reports
+  template:
+    metadata:
+      labels:
+        app: reports
+    spec:
+      nodeSelector:
+        kubernetes.io/os: linux
+      containers:
+      - name: app
+        image: docker.io/library/busybox:1.37.0
+        imagePullPolicy: Never
+        command:
+        - sh
+        - -c
+        - 'echo "report-runner started"; exec sleep 3600'
+        resources:
+          requests:
+            cpu: "100m"
+            memory: 256Gi

@@ -18,6 +18,7 @@ import (
 	"github.com/JunYupK/JunKloud/internal/model"
 	"github.com/JunYupK/JunKloud/internal/problem"
 	"github.com/JunYupK/JunKloud/internal/testutil"
+	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 // The 13 new problems of mock-02 are added by Tasks 2 to 6. Each task appends
@@ -25,9 +26,10 @@ import (
 //
 //	Task 2 (design-build): job-parallel-001, command-args-001, native-sidecar-001
 //	Task 3 (deployment):   helm-rollback-001, recreate-strategy-001
+//	Task 4 (observability): logs-hunt-001, scheduling-fix-001
 
 // mock02IDs lists every mock-02 problem written so far, in task order.
-var mock02IDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001", "helm-rollback-001", "recreate-strategy-001"}
+var mock02IDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001", "helm-rollback-001", "recreate-strategy-001", "logs-hunt-001", "scheduling-fix-001"}
 
 // mock02DesignBuildIDs is the design-build-2 coverage group.
 var mock02DesignBuildIDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001"}
@@ -35,9 +37,14 @@ var mock02DesignBuildIDs = []string{"job-parallel-001", "command-args-001", "nat
 // mock02DeploymentIDs is the deployment-2 coverage group.
 var mock02DeploymentIDs = []string{"helm-rollback-001", "recreate-strategy-001"}
 
+// mock02ObservabilityIDs is the observability-2 coverage group.
+var mock02ObservabilityIDs = []string{"logs-hunt-001", "scheduling-fix-001"}
+
 const (
 	mock02DesignBuildCompetency = "Design and build workloads with observable application behavior"
 	mock02DeploymentCompetency  = "Deploy applications with observable release and rollout goals"
+	mock02LogsCompetency        = "Search container logs to locate a failing component"
+	mock02SchedulingCompetency  = "Diagnose Pending Pods from events and scheduling constraints"
 )
 
 // mock02Competencies pins each package's competency list.
@@ -47,6 +54,8 @@ var mock02Competencies = map[string]string{
 	"native-sidecar-001":    mock02DesignBuildCompetency,
 	"helm-rollback-001":     mock02DeploymentCompetency,
 	"recreate-strategy-001": mock02DeploymentCompetency,
+	"logs-hunt-001":         mock02LogsCompetency,
+	"scheduling-fix-001":    mock02SchedulingCompetency,
 }
 
 var mock02Domains = map[string]string{
@@ -55,6 +64,8 @@ var mock02Domains = map[string]string{
 	"native-sidecar-001":    model.DomainDesignBuild,
 	"helm-rollback-001":     model.DomainDeployment,
 	"recreate-strategy-001": model.DomainDeployment,
+	"logs-hunt-001":         model.DomainObservability,
+	"scheduling-fix-001":    model.DomainObservability,
 }
 
 var mock02Types = map[string]string{
@@ -63,6 +74,8 @@ var mock02Types = map[string]string{
 	"native-sidecar-001":    "build",
 	"helm-rollback-001":     "troubleshoot",
 	"recreate-strategy-001": "modify",
+	"logs-hunt-001":         "troubleshoot",
+	"scheduling-fix-001":    "troubleshoot",
 }
 
 var mock02Difficulties = map[string]string{
@@ -71,6 +84,8 @@ var mock02Difficulties = map[string]string{
 	"native-sidecar-001":    "hard",
 	"helm-rollback-001":     "medium",
 	"recreate-strategy-001": "medium",
+	"logs-hunt-001":         "easy",
+	"scheduling-fix-001":    "medium",
 }
 
 var mock02Points = map[string]int{
@@ -79,6 +94,8 @@ var mock02Points = map[string]int{
 	"native-sidecar-001":    7,
 	"helm-rollback-001":     7,
 	"recreate-strategy-001": 8,
+	"logs-hunt-001":         3,
+	"scheduling-fix-001":    7,
 }
 
 // mock02InitialScores pins the score of the untouched environment.
@@ -88,6 +105,8 @@ var mock02InitialScores = map[string]int{
 	"native-sidecar-001":    0,
 	"helm-rollback-001":     0,
 	"recreate-strategy-001": 1,
+	"logs-hunt-001":         0,
+	"scheduling-fix-001":    0,
 }
 
 var mock02Capabilities = map[string][]string{
@@ -96,6 +115,8 @@ var mock02Capabilities = map[string][]string{
 	"native-sidecar-001":    nil,
 	"helm-rollback-001":     nil,
 	"recreate-strategy-001": nil,
+	"logs-hunt-001":         nil,
+	"scheduling-fix-001":    nil,
 }
 
 // mock02Cases maps problem ID -> case ID -> expected score. The table pins the
@@ -139,6 +160,23 @@ var mock02Cases = map[string]map[string]int{
 		"default-history":          7,
 		"alternative-echo-command": 8,
 	},
+	"logs-hunt-001": {
+		"decoy-pod":                2,
+		"default-container":        2,
+		"wrong-trace":              2,
+		"pod-only":                 1,
+		"alternative-loose-format": 3,
+	},
+	"scheduling-fix-001": {
+		"selector-only":                 3,
+		"requests-only":                 4,
+		"memory-too-large":              4,
+		"selector-removed":              4,
+		"wrong-reason":                  6,
+		"no-answer-file":                5,
+		"alternative-recreated":         7,
+		"alternative-equivalent-values": 7,
+	},
 }
 
 // mock02Order pins each package's criteria, in order.
@@ -148,6 +186,8 @@ var mock02Order = map[string][]string{
 	"native-sidecar-001":    {"pod", "sidecar-declared", "shared-volume", "sidecar-running", "ready", "app-events", "shipped-lines"},
 	"helm-rollback-001":     {"release-restored", "release-values", "live-config", "ready", "output", "good-revision", "bad-key"},
 	"recreate-strategy-001": {"deployment", "strategy", "replicas", "new-version", "change-cause", "history-limit", "ready", "output"},
+	"logs-hunt-001":         {"pod", "container", "trace"},
+	"scheduling-fix-001":    {"node-selector", "cpu-request", "memory-request", "ready", "started", "event-reason", "event-cause"},
 }
 
 // mock02Phrases are pinned in each question: every graded literal and every
@@ -217,6 +257,35 @@ var mock02Phrases = map[string][]string{
 		"`revisionHistoryLimit: 3`",
 		"10 seconds (60-second limit)",
 		"`version=v2`",
+		"Each requirement is worth 1 point",
+	},
+	"logs-hunt-001": {
+		"Four Pods run in `${namespace}`",
+		"`catalog`, `payments`, `shipping` and `gateway`",
+		"two containers",
+		"`ledger write failed`",
+		"`answers/hunt.txt`",
+		"`pod=<Pod name>`",
+		"`container=<container name>`",
+		"`trace=<value>`",
+		"after `trace=` on that same log line",
+		"Each requirement is worth 1 point",
+	},
+	"scheduling-fix-001": {
+		"Deployment `reports`",
+		"2 replicas of container `app`",
+		"stay Pending",
+		"`FailedScheduling` event",
+		"for the Pods as provided",
+		"`answers/scheduling.txt`",
+		"line 1 is the event's Reason (one word)",
+		"line 2 is the part of the event message that names the Pod constraint",
+		"`nodeSelector` on the label `kubernetes.io/os`",
+		"`100m` CPU and `64Mi` memory",
+		"10 seconds (90-second limit)",
+		"`report-runner started`",
+		"30-second limit",
+		"only when the `nodeSelector` and both requests are right",
 		"Each requirement is worth 1 point",
 	},
 }
@@ -1140,18 +1209,359 @@ func TestMock02RecreateStrategyContracts(t *testing.T) {
 	}
 }
 
+// ------------------------------------------------------------ answer files
+
+// mock02AnswerText returns the text the last file action of actions writes to
+// path, and whether any did.
+func mock02AnswerText(p model.Problem, actions []model.Action, path string) (string, bool) {
+	text, found := "", false
+	for _, a := range actions {
+		if a.Kind == model.ActionFile && a.Args["path"] == path {
+			src, _ := a.Args["source"].(string)
+			text, found = string(p.Files[src]), true
+		}
+	}
+	return text, found
+}
+
+// mock02FileVerdict grades text the way the file checker grades a text
+// criterion with matches: every RE2 pattern, in multi-line mode, must match.
+func mock02FileVerdict(t *testing.T, c model.Criterion, text string, found bool) string {
+	t.Helper()
+	testutil.Equal(t, c.Kind, model.CriterionFile)
+	if !found {
+		return model.StatusFail
+	}
+	patterns, _ := c.Args["matches"].([]any)
+	if len(patterns) == 0 {
+		t.Fatalf("criterion %s has no matches", c.ID)
+	}
+	for _, pat := range patterns {
+		if !regexp.MustCompile("(?m)" + pat.(string)).MatchString(text) {
+			return model.StatusFail
+		}
+	}
+	return model.StatusPass
+}
+
+// mock02CheckAnswerFiles proves, for every file criterion of p on path:
+// the solution text passes, the same text with CRLF line endings and trailing
+// blanks (a Windows editor) still passes, and every case's expected status
+// equals what its answer text earns. Cases that do not write the file are
+// graded as absent.
+func mock02CheckAnswerFiles(t *testing.T, p model.Problem, path string, solution []model.Action) {
+	t.Helper()
+	sol, found := mock02AnswerText(p, solution, path)
+	testutil.Equal(t, found, true)
+	crlf := strings.ReplaceAll(sol, "\n", "  \t\r\n")
+	for _, c := range p.Criteria {
+		if c.Kind != model.CriterionFile {
+			continue
+		}
+		testutil.Equal(t, c.Args["path"], any(path))
+		testutil.Equal(t, c.Args["format"], any("text"))
+		testutil.Equal(t, c.DependsOn == nil, true)
+		testutil.Equal(t, mock02FileVerdict(t, c, sol, true), model.StatusPass)
+		testutil.Equal(t, mock02FileVerdict(t, c, crlf, true), model.StatusPass)
+		testutil.Equal(t, mock02FileVerdict(t, c, "", false), model.StatusFail)
+		testutil.Equal(t, p.InitialExpected[c.ID], model.StatusFail)
+		for _, cs := range p.Cases {
+			text, wrote := mock02AnswerText(p, cs.Actions, path)
+			if got := mock02FileVerdict(t, c, text, wrote); got != cs.Expected[c.ID] {
+				t.Errorf("case %s criterion %s: answer text earns %s, expected %s", cs.ID, c.ID, got, cs.Expected[c.ID])
+			}
+		}
+	}
+}
+
+// ------------------------------------------------------------ logs-hunt-001
+
+const logsHuntErrorLine = "ledger write failed"
+
+func TestMock02LogsHuntContracts(t *testing.T) {
+	p := loadGroup(t, []string{"logs-hunt-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-logs-hunt-001-a jk-logs-hunt-001-b]")
+	testutil.Equal(t, len(p.Scope.ClusterResources), 0)
+	testutil.Equal(t, p.Scope.Namespaces == nil, true)
+
+	// Setup: four bare Pods (fixed names), two containers each, all running.
+	steps, setup := mock02Steps(t, p, p.Setup)
+	testutil.Equal(t, steps, []string{"apply Pod/catalog", "apply Pod/payments", "apply Pod/shipping", "apply Pod/gateway"})
+	second := map[string]string{"catalog": "cache", "payments": "reconciler", "shipping": "exporter", "gateway": "proxy"}
+	scripts := map[string]string{} // "pod/container" -> script
+	for name, other := range second {
+		pod := setup["Pod/"+name]
+		testutil.Equal(t, nestedString(t, pod, "metadata", "namespace"), ns)
+		if _, ok := mock02Specs(t, pod, "metadata")["annotations"]; ok {
+			t.Errorf("Pod %s has annotations: a default-container annotation would hide the trap", name)
+		}
+		cs := mock02Specs(t, pod, "spec")["containers"].([]any)
+		testutil.Equal(t, len(cs), 2)
+		for i, want := range []string{"api", other} {
+			c := cs[i].(map[string]any)
+			testutil.Equal(t, c["name"], any(want))
+			testutil.Equal(t, c["image"], any(mock02Image))
+			testutil.Equal(t, c["imagePullPolicy"], any("Never"))
+			cmd := c["command"].([]any)
+			testutil.Equal(t, len(cmd), 3)
+			testutil.Equal(t, cmd[0], any("sh"))
+			testutil.Equal(t, cmd[1], any("-c"))
+			scripts[name+"/"+want] = cmd[2].(string)
+		}
+	}
+
+	// Exactly one container logs the target line: payments/reconciler, whose
+	// line carries trace=7f3c91. The decoys are near misses.
+	var hits []string
+	for k, s := range scripts {
+		if strings.Contains(s, logsHuntErrorLine) {
+			hits = append(hits, k)
+		}
+	}
+	testutil.Equal(t, hits, []string{"payments/reconciler"})
+	testutil.Equal(t, strings.Count(scripts["payments/reconciler"], logsHuntErrorLine), 1)
+	testutil.Equal(t, strings.Contains(scripts["payments/reconciler"], "ERROR "+logsHuntErrorLine+" trace=7f3c91 "), true)
+	for k, s := range scripts {
+		if k != "payments/reconciler" && strings.Contains(s, "7f3c91") {
+			t.Errorf("%s also holds the answer trace", k)
+		}
+	}
+	testutil.Equal(t, strings.Contains(scripts["shipping/api"], "label write failed trace=91d0aa"), true)
+	testutil.Equal(t, strings.Contains(scripts["shipping/exporter"], "ledger write slow trace=2b8e44"), true)
+	testutil.Equal(t, strings.Contains(scripts["payments/api"], "write"), false)
+
+	// The question names the Pods but never a container or the answer.
+	q := string(p.Files[problem.QuestionFile])
+	for _, leak := range []string{"reconciler", "exporter", "cache", "proxy", "7f3c91", "91d0aa", "api"} {
+		if strings.Contains(q, leak) {
+			t.Errorf("question leaks %q", leak)
+		}
+	}
+
+	// Solution and criteria.
+	testutil.Equal(t, len(p.Setup), 1)
+	steps, _ = mock02Steps(t, p, p.Solution)
+	testutil.Equal(t, steps, []string{"file answers/hunt.txt <= solution/hunt.txt"})
+	testutil.Equal(t, string(p.Files["solution/hunt.txt"]), "pod=payments\ncontainer=reconciler\ntrace=7f3c91\n")
+	crit := mock02Criteria(p)
+	for id, line := range map[string]string{
+		"pod":       `^\s*pod\s*=\s*payments\s*$`,
+		"container": `^\s*container\s*=\s*reconciler\s*$`,
+		"trace":     `^\s*trace\s*=\s*7f3c91\s*$`,
+	} {
+		testutil.Equal(t, crit[id].Kind, model.CriterionFile)
+		sameJSON(t, id+" args", crit[id].Args, map[string]any{"path": "answers/hunt.txt", "format": "text", "matches": []any{line}})
+	}
+	mock02CheckAnswerFiles(t, p, "answers/hunt.txt", p.Solution)
+
+	// Cases: only the answer file changes, each in exactly its named way.
+	answers := map[string]string{
+		"decoy-pod":                "pod=shipping\ncontainer=reconciler\ntrace=7f3c91\n",
+		"default-container":        "pod=payments\ncontainer=api\ntrace=7f3c91\n",
+		"wrong-trace":              "pod=payments\ncontainer=reconciler\ntrace=91d0aa\n",
+		"pod-only":                 "pod=payments\n",
+		"alternative-loose-format": "\n  trace = 7f3c91  \n\ncontainer\t=\treconciler \npod = payments\t\n",
+	}
+	testutil.Equal(t, len(answers), len(p.Cases))
+	for _, c := range p.Cases {
+		steps, _ := mock02Steps(t, p, c.Actions)
+		testutil.Equal(t, len(steps), 1)
+		text, wrote := mock02AnswerText(p, c.Actions, "answers/hunt.txt")
+		testutil.Equal(t, wrote, true)
+		testutil.Equal(t, text, answers[c.ID])
+	}
+}
+
+// -------------------------------------------------------- scheduling-fix-001
+
+const (
+	schedulingScript   = `echo "report-runner started"; exec sleep 3600`
+	schedulingSolution = "FailedScheduling\n0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.\n"
+)
+
+func TestMock02SchedulingFixContracts(t *testing.T) {
+	p := loadGroup(t, []string{"scheduling-fix-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-scheduling-fix-001-a jk-scheduling-fix-001-b]")
+	testutil.Equal(t, len(p.Scope.ClusterResources), 0)
+	testutil.Equal(t, p.Scope.Namespaces == nil, true)
+
+	// podSpec reads the facts the criteria grade from a Deployment.
+	type facts struct {
+		replicas, cpu, memory string
+		selector              map[string]any
+	}
+	read := func(label string, d map[string]any) facts {
+		t.Helper()
+		testutil.Equal(t, nestedString(t, d, "metadata", "namespace"), ns)
+		testutil.Equal(t, nestedString(t, d, "metadata", "name"), "reports")
+		sameJSON(t, label+" selector", mock02Specs(t, d, "spec", "selector"), map[string]any{"matchLabels": map[string]any{"app": "reports"}})
+		pod := mock02Specs(t, d, "spec", "template", "spec")
+		cs := pod["containers"].([]any)
+		testutil.Equal(t, len(cs), 1)
+		c := cs[0].(map[string]any)
+		testutil.Equal(t, c["name"], any("app"))
+		testutil.Equal(t, c["image"], any(mock02Image))
+		testutil.Equal(t, c["imagePullPolicy"], any("Never"))
+		sameJSON(t, label+" command", c["command"], []any{"sh", "-c", schedulingScript})
+		if _, ok := c["resources"].(map[string]any)["limits"]; ok {
+			t.Errorf("%s sets limits", label)
+		}
+		req := nestedMap(t, c, "resources", "requests")
+		testutil.Equal(t, len(req), 2)
+		sel, _ := pod["nodeSelector"].(map[string]any)
+		return facts{nestedString(t, d, "spec", "replicas"), fmt.Sprint(req["cpu"]), fmt.Sprint(req["memory"]), sel}
+	}
+	same := func(a, b string) bool {
+		qa, errA := resource.ParseQuantity(a)
+		qb, errB := resource.ParseQuantity(b)
+		return errA == nil && errB == nil && qa.Cmp(qb) == 0
+	}
+
+	// Setup: a Deployment whose Pods can never be scheduled. The selector is
+	// the first filter that fails; the requests fit no node.
+	steps, setup := mock02Steps(t, p, p.Setup)
+	testutil.Equal(t, steps, []string{"apply Deployment/reports"})
+	bad := read("setup", setup["Deployment/reports"])
+	testutil.Equal(t, bad.replicas, "2")
+	sameJSON(t, "setup nodeSelector", bad.selector, map[string]any{"kubernetes.io/os": "windows"})
+	testutil.Equal(t, same(bad.cpu, "64"), true)
+	testutil.Equal(t, same(bad.memory, "256Gi"), true)
+
+	// Solution: the corrected Deployment, then the answer file.
+	steps, sol := mock02Steps(t, p, p.Solution)
+	testutil.Equal(t, steps, []string{"apply Deployment/reports", "file answers/scheduling.txt <= solution/scheduling.txt"})
+	good := read("solution", sol["Deployment/reports"])
+	testutil.Equal(t, good.replicas, "2")
+	sameJSON(t, "solution nodeSelector", good.selector, map[string]any{"kubernetes.io/os": "linux"})
+	testutil.Equal(t, same(good.cpu, "100m"), true)
+	testutil.Equal(t, same(good.memory, "64Mi"), true)
+	testutil.Equal(t, string(p.Files["solution/scheduling.txt"]), schedulingSolution)
+
+	// Criteria.
+	crit := mock02Criteria(p)
+	ref := model.ObjectRef{APIVersion: "apps/v1", Kind: "Deployment", Namespace: "${namespace}", Name: "reports"}
+	const cpath = "spec.template.spec.containers[name=app]"
+	for id, field := range map[string]map[string]any{
+		"node-selector":  {"path": "spec.template.spec.nodeSelector['kubernetes.io/os']", "equals": "linux"},
+		"cpu-request":    {"path": cpath + ".resources.requests.cpu", "equals": "100m"},
+		"memory-request": {"path": cpath + ".resources.requests.memory", "equals": "64Mi"},
+	} {
+		testutil.Equal(t, crit[id].Kind, model.CriterionField)
+		testutil.Equal(t, crit[id].Target, ref)
+		testutil.Equal(t, crit[id].DependsOn == nil, true)
+		sameJSON(t, id+" args", crit[id].Args, map[string]any{"fields": []any{field}})
+	}
+	// A Pod blocked by a wrong selector or requests is the learner's fault,
+	// but only these field criteria prove it without ever showing "Insufficient
+	// ..." (an environment ERROR) to ready: ready sits behind all three.
+	testutil.Equal(t, crit["ready"].Kind, model.CriterionReady)
+	testutil.Equal(t, crit["ready"].Target, ref)
+	sameJSON(t, "ready args", crit["ready"].Args, map[string]any{"replicas": 2})
+	testutil.Equal(t, crit["ready"].DependsOn, []string{"node-selector", "cpu-request", "memory-request"})
+	testutil.Equal(t, crit["ready"].Timeout, 90*time.Second)
+	testutil.Equal(t, crit["started"].Kind, model.CriterionLogs)
+	testutil.Equal(t, crit["started"].Target, ref)
+	sameJSON(t, "started args", crit["started"].Args, map[string]any{"container": "app", "pods": "all", "matches": []any{"(?m)^report-runner started$"}, "wait": true})
+	testutil.Equal(t, crit["started"].DependsOn, []string{"ready"})
+	testutil.Equal(t, crit["started"].Timeout, 30*time.Second)
+	sameJSON(t, "event-reason args", crit["event-reason"].Args, map[string]any{"path": "answers/scheduling.txt", "format": "text", "matches": []any{`^\s*FailedScheduling\s*$`}})
+	sameJSON(t, "event-cause args", crit["event-cause"].Args, map[string]any{"path": "answers/scheduling.txt", "format": "text", "matches": []any{`(?i)(affinity/selector|node selector|nodeselector)`}})
+	mock02CheckAnswerFiles(t, p, "answers/scheduling.txt", p.Solution)
+	// The later "Insufficient" reason is not the first one and earns nothing.
+	insufficient := "FailedScheduling\n0/1 nodes are available: 1 Insufficient cpu, 1 Insufficient memory.\n"
+	testutil.Equal(t, mock02FileVerdict(t, crit["event-cause"], insufficient, true), model.StatusFail)
+	testutil.Equal(t, mock02FileVerdict(t, crit["event-reason"], insufficient, true), model.StatusPass)
+
+	// Cases. Each applies the solution Deployment with exactly one mistake
+	// (alternatives: an equivalent form) and the solution answer file, except
+	// where the case names the answer file as the mistake. Expected statuses
+	// follow from the Deployment facts and the answer text.
+	type deployCase struct {
+		steps  []string
+		answer string // "" = solution text, "none" = no file, else the text
+		mutate func(map[string]any)
+	}
+	podSpec := func(o map[string]any) map[string]any { return mock02Specs(t, o, "spec", "template", "spec") }
+	setReq := func(o map[string]any, cpu, mem any) {
+		r := nestedMap(t, mock02Container0(t, o), "resources", "requests")
+		r["cpu"], r["memory"] = cpu, mem
+	}
+	apply, file := "apply Deployment/reports", "file answers/scheduling.txt <= solution/scheduling.txt"
+	cases := map[string]deployCase{
+		"selector-only":    {[]string{apply, file}, "", func(o map[string]any) { setReq(o, "64", "256Gi") }},
+		"requests-only":    {[]string{apply, file}, "", func(o map[string]any) { podSpec(o)["nodeSelector"] = map[string]any{"kubernetes.io/os": "windows"} }},
+		"memory-too-large": {[]string{apply, file}, "", func(o map[string]any) { setReq(o, "100m", "256Gi") }},
+		"selector-removed": {[]string{"delete Deployment/reports", apply, file}, "", func(o map[string]any) { delete(podSpec(o), "nodeSelector") }},
+		"wrong-reason":     {[]string{apply, "file answers/scheduling.txt <= cases/reason-insufficient.txt"}, insufficient, func(map[string]any) {}},
+		"no-answer-file":   {[]string{apply}, "none", func(map[string]any) {}},
+		"alternative-recreated": {[]string{"delete Deployment/reports", apply, file}, "", func(o map[string]any) {
+			podSpec(o)["terminationGracePeriodSeconds"] = 0
+			meta := nestedMap(t, o, "spec", "template", "metadata", "labels")
+			meta["tier"] = "batch"
+		}},
+		"alternative-equivalent-values": {[]string{apply, "file answers/scheduling.txt <= cases/reason-loose.txt"}, "\n  FailedScheduling  \n\n  0/1 nodes are available: 1 node(s) didn't match Pod's node selector.\t\n", func(o map[string]any) { setReq(o, "0.1", "65536Ki") }},
+	}
+	testutil.Equal(t, len(cases), len(p.Cases))
+	for _, c := range p.Cases {
+		dc, ok := cases[c.ID]
+		if !ok {
+			t.Fatalf("no contract for case %s", c.ID)
+		}
+		got, objs := mock02Steps(t, p, c.Actions)
+		testutil.Equal(t, got, dc.steps)
+		want := mock02Clone(t, sol["Deployment/reports"])
+		dc.mutate(want)
+		sameJSON(t, c.ID+" Deployment", objs["Deployment/reports"], want)
+		text, wrote := mock02AnswerText(p, c.Actions, "answers/scheduling.txt")
+		switch dc.answer {
+		case "":
+			testutil.Equal(t, text, schedulingSolution)
+		case "none":
+			testutil.Equal(t, wrote, false)
+		default:
+			testutil.Equal(t, text, dc.answer)
+		}
+
+		// The Deployment criteria of this case, derived from its facts.
+		d := read(c.ID, objs["Deployment/reports"])
+		pass := map[string]bool{
+			"node-selector":  d.selector["kubernetes.io/os"] == "linux",
+			"cpu-request":    same(d.cpu, "100m"),
+			"memory-request": same(d.memory, "64Mi"),
+		}
+		pass["ready"] = pass["node-selector"] && pass["cpu-request"] && pass["memory-request"]
+		pass["started"] = pass["ready"]
+		for id, ok := range pass {
+			status := model.StatusFail
+			if ok {
+				status = model.StatusPass
+			}
+			if c.Expected[id] != status {
+				t.Errorf("case %s criterion %s: the Deployment earns %s, expected %s", c.ID, id, status, c.Expected[id])
+			}
+		}
+	}
+}
+
 // ------------------------------------------------------------------ coverage
 
-// TestMock02ContentCoverage pins the design-build-2 and deployment-2 groups
-// of curriculum/coverage.yaml.
+// TestMock02ContentCoverage pins the design-build-2, deployment-2
+// and observability-2 groups of curriculum/coverage.yaml.
 func TestMock02ContentCoverage(t *testing.T) {
 	want := map[string]struct {
 		domain   string
 		points   int
 		problems []string
 	}{
-		"design-build-2": {model.DomainDesignBuild, 16, mock02DesignBuildIDs},
-		"deployment-2":   {model.DomainDeployment, 15, mock02DeploymentIDs},
+		"design-build-2":  {model.DomainDesignBuild, 16, mock02DesignBuildIDs},
+		"deployment-2":    {model.DomainDeployment, 15, mock02DeploymentIDs},
+		"observability-2": {model.DomainObservability, 10, mock02ObservabilityIDs},
 	}
 	found := map[string]int{}
 	for _, g := range readCoverageGroups(t) {
@@ -1165,5 +1575,5 @@ func TestMock02ContentCoverage(t *testing.T) {
 		testutil.Equal(t, g.Points, w.points)
 		testutil.Equal(t, g.Problems, w.problems)
 	}
-	testutil.Equal(t, found, map[string]int{"design-build-2": 1, "deployment-2": 1})
+	testutil.Equal(t, found, map[string]int{"design-build-2": 1, "deployment-2": 1, "observability-2": 1})
 }

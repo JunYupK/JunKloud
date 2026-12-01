@@ -1,0 +1,4 @@
+
+  FailedScheduling  
+
+  0/1 nodes are available: 1 node(s) didn't match Pod's node selector.	

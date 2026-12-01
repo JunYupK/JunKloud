@@ -58,6 +58,16 @@
       ]
     },
     {
+      "id": "observability-2",
+      "domain": "observability",
+      "count": 2,
+      "points": 10,
+      "problems": [
+        "logs-hunt-001",
+        "scheduling-fix-001"
+      ]
+    },
+    {
       "id": "environment-security",
       "domain": "environment-security",
       "count": 5,

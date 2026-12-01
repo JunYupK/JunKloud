@@ -207,11 +207,12 @@ func TestObservabilityCoverage(t *testing.T) {
 	testutil.NoError(t, yaml.UnmarshalStrict(b, &cov))
 	found := 0
 	for _, g := range cov.Groups {
-		if g.Domain != model.DomainObservability {
+		// observability-2 (mock-02) is pinned by TestMock02ContentCoverage.
+		if g.ID != "observability" {
 			continue
 		}
+		testutil.Equal(t, g.Domain, model.DomainObservability)
 		found++
-		testutil.Equal(t, g.ID, "observability")
 		testutil.Equal(t, g.Count, 3)
 		testutil.Equal(t, g.Points, 15)
 		got, want := slices.Clone(g.Problems), slices.Clone(observabilityIDs)
