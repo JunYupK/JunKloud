@@ -152,6 +152,12 @@ func smokeBank(t *testing.T, b bankRuntime, problems []model.Problem) {
 			if p.ID == "volume-001" {
 				chosen = f.Definition.Criteria
 			}
+			// A problem graded only from answer files (logs-hunt-001) has no
+			// live criterion to choose: smoke grades them all, which proves
+			// the solved workspace is read through the real grader.
+			if len(chosen) == 0 {
+				chosen = f.Definition.Criteria
+			}
 			// Deployment smoke proves native Helm release/value state and real
 			// stable/canary UID membership + HTTP, in addition to native image
 			// readiness. Preserve the actual criteria's dependency graph/budgets.
