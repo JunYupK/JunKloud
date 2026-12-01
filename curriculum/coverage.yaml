@@ -14,6 +14,17 @@
       ]
     },
     {
+      "id": "design-build-2",
+      "domain": "design-build",
+      "count": 3,
+      "points": 16,
+      "problems": [
+        "job-parallel-001",
+        "command-args-001",
+        "native-sidecar-001"
+      ]
+    },
+    {
       "id": "deployment",
       "domain": "deployment",
       "count": 4,

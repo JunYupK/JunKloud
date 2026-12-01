@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "id": "job-parallel-001",
+  "version": "1.0.0",
+  "title": "Run a Job with parallel Pods",
+  "domain": "design-build",
+  "difficulty": "easy",
+  "type": "build",
+  "tags": [
+    "design-build",
+    "batch"
+  ],
+  "competencies": [
+    "Design and build workloads with observable application behavior"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-job-parallel-001-a",
+      "jk-job-parallel-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "300m",
+    "memory": "160Mi"
+  },
+  "criteria": [
+    {
+      "id": "job",
+      "kind": "resource",
+      "points": 1,
+      "feedback": "shred-batch Job을 만드세요.",
+      "target": {
+        "api_version": "batch/v1",
+        "kind": "Job",
+        "namespace": "${namespace}",
+        "name": "shred-batch"
+      }
+    },
+    {
+      "id": "fan-out",
+      "kind": "field",
+      "points": 1,
+      "feedback": "completions 6, parallelism 2, backoffLimit 2를 Job spec에 설정하세요(기본값과 다릅니다).",
+      "target": {
+        "api_version": "batch/v1",
+        "kind": "Job",
+        "namespace": "${namespace}",
+        "name": "shred-batch"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.completions",
+            "equals": 6
+          },
+          {
+            "path": "spec.parallelism",
+            "equals": 2
+          },
+          {
+            "path": "spec.backoffLimit",
+            "equals": 2
+          }
+        ]
+      },
+      "depends_on": [
+        "job"
+      ]
+    },
+    {
+      "id": "job-completed",
+      "kind": "job",
+      "points": 1,
+      "feedback": "Job이 Pod 6개를 성공시키며 완료되어야 합니다. completions를 6으로 두고 명령이 성공(exit 0)해야 합니다.",
+      "target": {
+        "api_version": "batch/v1",
+        "kind": "Job",
+        "namespace": "${namespace}",
+        "name": "shred-batch"
+      },
+      "args": {
+        "outcome": "complete",
+        "succeeded": 6
+      },
+      "depends_on": [
+        "job"
+      ],
+      "timeout": "90s"
+    },
+    {
+      "id": "job-output",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "완료된 모든 Pod의 worker 로그에 shredded가 있어야 합니다.",
+      "target": {
+        "api_version": "batch/v1",
+        "kind": "Job",
+        "namespace": "${namespace}",
+        "name": "shred-batch"
+      },
+      "args": {
+        "container": "worker",
+        "contains": [
+          "shredded"
+        ],
+        "pods": "all",
+        "wait": true
+      },
+      "depends_on": [
+        "job-completed"
+      ],
+      "timeout": "30s"
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/notes.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/job.yaml"
+      }
+    }
+  ],
+  "initial_expected": {
+    "job": "FAIL",
+    "fan-out": "FAIL",
+    "job-completed": "FAIL",
+    "job-output": "FAIL"
+  },
+  "initial_score": 0,
+  "cases": [
+    {
+      "id": "serial-job",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/serial-job.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "job": "PASS",
+        "fan-out": "FAIL",
+        "job-completed": "PASS",
+        "job-output": "PASS"
+      },
+      "expected_score": 3
+    },
+    {
+      "id": "single-completion",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/single-completion.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "job": "PASS",
+        "fan-out": "FAIL",
+        "job-completed": "FAIL",
+        "job-output": "FAIL"
+      },
+      "expected_score": 1
+    },
+    {
+      "id": "default-backoff",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/default-backoff.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "job": "PASS",
+        "fan-out": "FAIL",
+        "job-completed": "PASS",
+        "job-output": "PASS"
+      },
+      "expected_score": 3
+    },
+    {
+      "id": "wrong-output",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/wrong-output.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "job": "PASS",
+        "fan-out": "PASS",
+        "job-completed": "PASS",
+        "job-output": "FAIL"
+      },
+      "expected_score": 3
+    },
+    {
+      "id": "failing-job",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/failing-job.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "job": "PASS",
+        "fan-out": "PASS",
+        "job-completed": "FAIL",
+        "job-output": "FAIL"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "alternative-on-failure-retry",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-on-failure-retry.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "job": "PASS",
+        "fan-out": "PASS",
+        "job-completed": "PASS",
+        "job-output": "PASS"
+      },
+      "expected_score": 4
+    }
+  ]
+}

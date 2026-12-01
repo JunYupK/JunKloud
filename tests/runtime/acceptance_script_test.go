@@ -94,8 +94,9 @@ func TestAcceptanceScriptCoversTheWholeBank(t *testing.T) {
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("problem_ids = %v, want %v", got, want)
 	}
-	if len(got) != 20 {
-		t.Errorf("want 20 problems, got %d", len(got))
+	// 20 mock-01 problems plus the mock-02 problems (13 after Task 6).
+	if len(got) < 20 {
+		t.Errorf("want at least 20 problems, got %d", len(got))
 	}
 }
 

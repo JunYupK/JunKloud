@@ -78,7 +78,7 @@ func TestMockComposition(t *testing.T) {
 	})
 	testutil.Equal(t, typesPresent(problems), []string{"behavioral", "build", "modify", "troubleshoot"})
 
-	// Distinct IDs, and exactly the bank: nothing missing, nothing extra.
+	// Distinct IDs, and exactly the bank without the mock-02 problems: nothing missing, nothing extra.
 	seen := map[string]bool{}
 	for _, p := range problems {
 		if seen[p.ID] {
@@ -86,7 +86,9 @@ func TestMockComposition(t *testing.T) {
 		}
 		seen[p.ID] = true
 	}
-	testutil.Equal(t, slices.Sorted(slices.Values(exam.Problems)), bankProblemIDs(t))
+	// The bank is mock-01 plus the mock-02 problems written so far (Task 7
+	// replaces this with a per-exam check against the union of exams).
+	testutil.Equal(t, slices.Sorted(slices.Values(append(slices.Clone(exam.Problems), mock02IDs...))), bankProblemIDs(t))
 
 	// Order: domains interleave, easy first, hard last.
 	for i := 1; i < len(problems); i++ {

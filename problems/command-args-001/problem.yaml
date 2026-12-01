@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "id": "command-args-001",
+  "version": "1.0.0",
+  "title": "Fix command and args so a Deployment prints its configured greeting",
+  "domain": "design-build",
+  "difficulty": "easy",
+  "type": "modify",
+  "tags": [
+    "design-build",
+    "command-args"
+  ],
+  "competencies": [
+    "Design and build workloads with observable application behavior"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-command-args-001-a",
+      "jk-command-args-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "300m",
+    "memory": "160Mi"
+  },
+  "criteria": [
+    {
+      "id": "env-vars",
+      "kind": "field",
+      "points": 1,
+      "feedback": "app 컨테이너에 GREETING=Hello, TARGET=CKAD, RELEASE=v2 환경 변수를 모두 설정하세요.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "greeter"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.template.spec.containers[name=app].env[name=GREETING].value",
+            "equals": "Hello"
+          },
+          {
+            "path": "spec.template.spec.containers[name=app].env[name=TARGET].value",
+            "equals": "CKAD"
+          },
+          {
+            "path": "spec.template.spec.containers[name=app].env[name=RELEASE].value",
+            "equals": "v2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "command-args",
+      "kind": "field",
+      "points": 1,
+      "feedback": "command는 [\"sh\", \"-c\"]로 두고 실행할 스크립트는 args에 넣으세요.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "greeter"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.template.spec.containers[name=app].command",
+            "equals": [
+              "sh",
+              "-c"
+            ]
+          },
+          {
+            "path": "spec.template.spec.containers[name=app].args",
+            "exists": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "Deployment가 안정적으로 Ready 상태여야 합니다. 컨테이너가 종료되지 않도록 로그를 계속 출력하는 반복문이 필요합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "greeter"
+      },
+      "args": {
+        "stable_for": "3s"
+      },
+      "timeout": "60s"
+    },
+    {
+      "id": "greeting-line",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "app 로그에 환경 변수로 만든 Hello, CKAD! 한 줄이 있어야 합니다. 작은따옴표 안에서는 변수가 확장되지 않습니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "greeter"
+      },
+      "args": {
+        "container": "app",
+        "matches": [
+          "^Hello, CKAD!$"
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "30s"
+    },
+    {
+      "id": "release-line",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "app 로그에 환경 변수 RELEASE로 만든 release=v2 한 줄이 있어야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "greeter"
+      },
+      "args": {
+        "container": "app",
+        "matches": [
+          "^release=v2$"
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "30s"
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/greeter.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/greeter.yaml"
+      }
+    }
+  ],
+  "initial_expected": {
+    "env-vars": "FAIL",
+    "command-args": "FAIL",
+    "ready": "FAIL",
+    "greeting-line": "FAIL",
+    "release-line": "FAIL"
+  },
+  "initial_score": 0,
+  "cases": [
+    {
+      "id": "literal-dollar",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/literal-dollar.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "env-vars": "PASS",
+        "command-args": "PASS",
+        "ready": "PASS",
+        "greeting-line": "FAIL",
+        "release-line": "FAIL"
+      },
+      "expected_score": 3
+    },
+    {
+      "id": "release-missing",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/release-missing.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "env-vars": "FAIL",
+        "command-args": "PASS",
+        "ready": "PASS",
+        "greeting-line": "PASS",
+        "release-line": "FAIL"
+      },
+      "expected_score": 3
+    },
+    {
+      "id": "command-only",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/command-only.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "env-vars": "PASS",
+        "command-args": "FAIL",
+        "ready": "PASS",
+        "greeting-line": "PASS",
+        "release-line": "PASS"
+      },
+      "expected_score": 4
+    },
+    {
+      "id": "swapped-order",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/swapped-order.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "env-vars": "PASS",
+        "command-args": "PASS",
+        "ready": "PASS",
+        "greeting-line": "FAIL",
+        "release-line": "PASS"
+      },
+      "expected_score": 4
+    },
+    {
+      "id": "alternative-printf-args",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-printf-args.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "env-vars": "PASS",
+        "command-args": "PASS",
+        "ready": "PASS",
+        "greeting-line": "PASS",
+        "release-line": "PASS"
+      },
+      "expected_score": 5
+    }
+  ]
+}

@@ -174,7 +174,8 @@ func TestBuildCoverage(t *testing.T) {
 	testutil.NoError(t, yaml.UnmarshalStrict(b, &cov))
 	var index = -1
 	for i, g := range cov.Groups {
-		if g.Domain == model.DomainDesignBuild {
+		// The mock-02 group design-build-2 is pinned by TestMock02ContentCoverage.
+		if g.Domain == model.DomainDesignBuild && g.ID == "design-build" {
 			if index >= 0 {
 				t.Fatal("duplicate design-build coverage")
 			}

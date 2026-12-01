@@ -1,0 +1,3 @@
+In namespace `${namespace}`, create a Job named `shred-batch`. Its Pod runs one container named `worker` from the pinned provided busybox image; the container prints `shredded` and exits successfully. The Job needs 6 completions, with 2 Pods at a time, and must give up after 2 retries (`backoffLimit: 2`). A Job's Pod template needs `restartPolicy: Never` or `OnFailure`. Only a notes ConfigMap exists initially (0 points).
+
+Each requirement is worth 1 point: the Job exists; its `completions`, `parallelism` and `backoffLimit` are 6, 2 and 2; the Job completes with 6 succeeded Pods (90-second limit); the `worker` log of every Pod contains `shredded` (30-second limit, after the Job completes).

@@ -1,0 +1,64 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "greeter",
+    "namespace": "${namespace}"
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "greeter"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "greeter"
+        }
+      },
+      "spec": {
+        "terminationGracePeriodSeconds": 1,
+        "containers": [
+          {
+            "name": "app",
+            "image": "docker.io/library/busybox:1.37.0",
+            "imagePullPolicy": "Never",
+            "command": [
+              "sh",
+              "-c"
+            ],
+            "args": [
+              "while true; do printf '%s, %s!\\nrelease=%s\\n' \"$GREETING\" \"$TARGET\" \"$RELEASE\"; sleep 2; done"
+            ],
+            "env": [
+              {
+                "name": "GREETING",
+                "value": "Hello"
+              },
+              {
+                "name": "TARGET",
+                "value": "CKAD"
+              },
+              {
+                "name": "RELEASE",
+                "value": "v2"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "8Mi"
+              },
+              "limits": {
+                "cpu": "75m",
+                "memory": "32Mi"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

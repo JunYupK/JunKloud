@@ -1,0 +1,324 @@
+{
+  "schema_version": 1,
+  "id": "native-sidecar-001",
+  "version": "1.0.0",
+  "title": "Add a native sidecar that follows an application log",
+  "domain": "design-build",
+  "difficulty": "hard",
+  "type": "build",
+  "tags": [
+    "design-build",
+    "native-sidecar"
+  ],
+  "competencies": [
+    "Design and build workloads with observable application behavior"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-native-sidecar-001-a",
+      "jk-native-sidecar-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "300m",
+    "memory": "160Mi"
+  },
+  "criteria": [
+    {
+      "id": "pod",
+      "kind": "resource",
+      "points": 1,
+      "feedback": "collector Pod를 만드세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "collector"
+      }
+    },
+    {
+      "id": "sidecar-declared",
+      "kind": "field",
+      "points": 1,
+      "feedback": "log-tail은 initContainers에 두고 restartPolicy: Always를 지정해야 네이티브 사이드카입니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "collector"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.initContainers[name=log-tail].restartPolicy",
+            "equals": "Always"
+          }
+        ]
+      },
+      "depends_on": [
+        "pod"
+      ]
+    },
+    {
+      "id": "shared-volume",
+      "kind": "field",
+      "points": 1,
+      "feedback": "emptyDir 볼륨 logs를 app의 /var/log/app에 마운트하고 log-tail에도 마운트하세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "collector"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.volumes[name=logs].emptyDir",
+            "exists": true
+          },
+          {
+            "path": "spec.containers[name=app].volumeMounts[name=logs].mountPath",
+            "equals": "/var/log/app"
+          },
+          {
+            "path": "spec.initContainers[name=log-tail].volumeMounts[name=logs].mountPath",
+            "exists": true
+          }
+        ]
+      },
+      "depends_on": [
+        "pod"
+      ]
+    },
+    {
+      "id": "sidecar-running",
+      "kind": "field",
+      "points": 1,
+      "feedback": "log-tail 사이드카가 계속 실행 중이고 Ready여야 합니다. 일반 init 컨테이너는 종료되어야 다음으로 넘어갑니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "collector"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "status.initContainerStatuses[name=log-tail].ready",
+            "equals": true
+          },
+          {
+            "path": "status.initContainerStatuses[name=log-tail].state.running",
+            "exists": true
+          }
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "sidecar-declared"
+      ],
+      "timeout": "30s"
+    },
+    {
+      "id": "ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "Pod 전체(사이드카와 app)가 안정적으로 Ready 상태여야 합니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "collector"
+      },
+      "args": {
+        "stable_for": "5s"
+      },
+      "depends_on": [
+        "pod",
+        "sidecar-declared"
+      ],
+      "timeout": "90s"
+    },
+    {
+      "id": "app-events",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "app이 event <n> 줄을 로그로 출력하고 app.log에도 덧붙여야 합니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "collector"
+      },
+      "args": {
+        "container": "app",
+        "matches": [
+          "^event [0-9]+$"
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "45s"
+    },
+    {
+      "id": "shipped-lines",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "사이드카가 app.log를 따라 읽어 'shipped: ' 접두어를 붙여 shipped.log에 쓰고, app이 그 마지막 줄을 출력해야 합니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "collector"
+      },
+      "args": {
+        "container": "app",
+        "matches": [
+          "^shipped: event [0-9]+$"
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "45s"
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/notes.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/collector.yaml"
+      }
+    }
+  ],
+  "initial_expected": {
+    "pod": "FAIL",
+    "sidecar-declared": "FAIL",
+    "shared-volume": "FAIL",
+    "sidecar-running": "FAIL",
+    "ready": "FAIL",
+    "app-events": "FAIL",
+    "shipped-lines": "FAIL"
+  },
+  "initial_score": 0,
+  "cases": [
+    {
+      "id": "classic-sidecar",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/classic-sidecar.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "pod": "PASS",
+        "sidecar-declared": "FAIL",
+        "shared-volume": "FAIL",
+        "sidecar-running": "FAIL",
+        "ready": "FAIL",
+        "app-events": "FAIL",
+        "shipped-lines": "FAIL"
+      },
+      "expected_score": 1
+    },
+    {
+      "id": "blocking-init",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/blocking-init.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "pod": "PASS",
+        "sidecar-declared": "FAIL",
+        "shared-volume": "PASS",
+        "sidecar-running": "FAIL",
+        "ready": "FAIL",
+        "app-events": "FAIL",
+        "shipped-lines": "FAIL"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "separate-volumes",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/separate-volumes.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "pod": "PASS",
+        "sidecar-declared": "PASS",
+        "shared-volume": "FAIL",
+        "sidecar-running": "PASS",
+        "ready": "PASS",
+        "app-events": "PASS",
+        "shipped-lines": "FAIL"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "wrong-file",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/wrong-file.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "pod": "PASS",
+        "sidecar-declared": "PASS",
+        "shared-volume": "PASS",
+        "sidecar-running": "PASS",
+        "ready": "PASS",
+        "app-events": "PASS",
+        "shipped-lines": "FAIL"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "alternative-sidecar-mount-at-data",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-sidecar-mount-at-data.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "pod": "PASS",
+        "sidecar-declared": "PASS",
+        "shared-volume": "PASS",
+        "sidecar-running": "PASS",
+        "ready": "PASS",
+        "app-events": "PASS",
+        "shipped-lines": "PASS"
+      },
+      "expected_score": 7
+    }
+  ]
+}
