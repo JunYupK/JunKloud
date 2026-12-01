@@ -1,0 +1,530 @@
+{
+  "schema_version": 1,
+  "id": "egress-policy-001",
+  "version": "1.0.0",
+  "title": "Default-deny egress with DNS and one allowed database port",
+  "domain": "networking",
+  "difficulty": "hard",
+  "type": "behavioral",
+  "tags": [
+    "networking",
+    "networkpolicy",
+    "egress-policy",
+    "default-deny",
+    "dns"
+  ],
+  "competencies": [
+    "NetworkPolicy"
+  ],
+  "capabilities": [
+    "network-policy"
+  ],
+  "parameters": {
+    "namespace": [
+      "jk-egress-policy-001-a",
+      "jk-egress-policy-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "scope": {
+    "namespaces": [
+      "${namespace}-ext"
+    ]
+  },
+  "budget": {
+    "cpu": "500m",
+    "memory": "160Mi"
+  },
+  "criteria": [
+    {
+      "id": "db-ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "Deployment db의 replica 1개가 Ready 상태로 10초 동안 유지되어야 합니다(제한 90초). 제공된 Deployment이므로 정책을 만들기 전에 kubectl get pods로 상태를 확인하세요. db에 접속하는 나머지 기준은 이 점수가 있어야 평가됩니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "db"
+      },
+      "args": {
+        "replicas": 1
+      },
+      "timeout": "90s"
+    },
+    {
+      "id": "cache-ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "Deployment cache의 replica 1개가 Ready 상태로 10초 동안 유지되어야 합니다(제한 90초). cache에 접속하는 차단 기준은 이 점수가 있어야 평가됩니다. Ready가 아니면 kubectl get pods와 kubectl describe pod로 원인을 확인하세요.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "cache"
+      },
+      "args": {
+        "replicas": 1
+      },
+      "timeout": "90s"
+    },
+    {
+      "id": "db-reachable",
+      "kind": "http",
+      "points": 1,
+      "feedback": "role=app 라벨을 가진 클라이언트가 Service db의 8080 포트로 요청해 본문 db-ok를 받아야 합니다. namespace의 모든 Pod를 막은 뒤에는 이름을 풀기 위한 DNS(kube-system으로 UDP/TCP 53)와 role=db Pod의 TCP 8080 egress를 허용해야 합니다. DNS를 빠뜨리면 Service 이름을 찾지 못하고, db 허용 규칙이 없으면 연결이 시간 초과됩니다. kubectl describe networkpolicy로 각 정책의 podSelector와 egress 규칙을 확인하세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Service",
+        "namespace": "${namespace}",
+        "name": "db"
+      },
+      "args": {
+        "source": {
+          "labels": {
+            "role": "app"
+          }
+        },
+        "port": 8080,
+        "path": "/",
+        "body_marker": "db-ok"
+      },
+      "depends_on": [
+        "db-ready"
+      ],
+      "timeout": "60s"
+    },
+    {
+      "id": "batch-reachable",
+      "kind": "http",
+      "points": 1,
+      "feedback": "role=batch 라벨을 가진 클라이언트도 Service db의 8080 포트에서 본문 db-ok를 받아야 합니다. 허용 규칙(DNS와 db 8080)의 podSelector가 namespace의 모든 Pod를 골라야 합니다. 허용 정책을 role=app Pod에만 적용하면 default-deny에 막힌 다른 Pod는 DNS와 db에 접속하지 못합니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Service",
+        "namespace": "${namespace}",
+        "name": "db"
+      },
+      "args": {
+        "source": {
+          "labels": {
+            "role": "batch"
+          }
+        },
+        "port": 8080,
+        "path": "/",
+        "body_marker": "db-ok"
+      },
+      "depends_on": [
+        "db-ready"
+      ],
+      "timeout": "60s"
+    },
+    {
+      "id": "cache-blocked",
+      "kind": "network-policy",
+      "points": 1,
+      "feedback": "role=app 클라이언트는 같은 namespace의 cache(role=cache)에 8080으로 접속할 수 없어야 합니다(연결이 시간 초과로 막힘). 막힘은 정책 밖의 control 클라이언트가 같은 Pod에 접속하는 동안 막힌 클라이언트만 응답 없이 끊기는 것입니다. 모든 Pod의 egress를 막지 않았거나, 8080 포트를 목적지와 상관없이 허용했거나, 허용 규칙이 role=db 이외의 Pod까지 고르면 이 점수를 잃습니다. 이 항목은 cache-ready와 db-reachable이 통과해야 평가됩니다: 모든 것을 막는 정책은 정답이 아니기 때문입니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Service",
+        "namespace": "${namespace}",
+        "name": "cache"
+      },
+      "args": {
+        "expectations": [
+          {
+            "name": "control-allowed",
+            "expect": "allow",
+            "source": {
+              "namespace": "${namespace}-ext",
+              "labels": {
+                "role": "control"
+              }
+            },
+            "port": 8080,
+            "http": {
+              "path": "/",
+              "body_marker": "cache-ok"
+            }
+          },
+          {
+            "name": "app-denied",
+            "expect": "deny",
+            "source": {
+              "labels": {
+                "role": "app"
+              }
+            },
+            "port": 8080
+          }
+        ]
+      },
+      "depends_on": [
+        "cache-ready",
+        "db-reachable"
+      ],
+      "timeout": "60s"
+    },
+    {
+      "id": "admin-blocked",
+      "kind": "network-policy",
+      "points": 1,
+      "feedback": "role=app 클라이언트는 db Pod의 9090 포트(관리 포트)에 접속할 수 없어야 합니다. 허용은 TCP 8080 하나뿐이므로 role=db Pod로 가는 규칙에 ports가 없거나 9090을 포함하면 이 점수를 잃습니다. 이 항목은 db-ready와 db-reachable이 통과해야 평가됩니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Service",
+        "namespace": "${namespace}",
+        "name": "db"
+      },
+      "args": {
+        "expectations": [
+          {
+            "name": "control-allowed",
+            "expect": "allow",
+            "source": {
+              "namespace": "${namespace}-ext",
+              "labels": {
+                "role": "control"
+              }
+            },
+            "port": 9090
+          },
+          {
+            "name": "app-denied",
+            "expect": "deny",
+            "source": {
+              "labels": {
+                "role": "app"
+              }
+            },
+            "port": 9090
+          }
+        ]
+      },
+      "depends_on": [
+        "db-ready",
+        "db-reachable"
+      ],
+      "timeout": "60s"
+    },
+    {
+      "id": "other-ns-blocked",
+      "kind": "network-policy",
+      "points": 1,
+      "feedback": "role=app 클라이언트는 다른 namespace(<namespace>-ext)의 ext-db에 8080으로 접속할 수 없어야 합니다. ext-db의 Pod도 role=db 라벨을 가지고 있습니다. egress 규칙에서 podSelector만 쓰면 정책이 있는 namespace의 Pod만 고르지만, namespaceSelector: {}를 함께 쓰면 모든 namespace의 role=db Pod가 허용됩니다. 이 항목은 db-reachable이 통과해야 평가됩니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Service",
+        "namespace": "${namespace}-ext",
+        "name": "ext-db"
+      },
+      "args": {
+        "expectations": [
+          {
+            "name": "control-allowed",
+            "expect": "allow",
+            "source": {
+              "namespace": "${namespace}-ext",
+              "labels": {
+                "role": "control"
+              }
+            },
+            "port": 8080,
+            "http": {
+              "path": "/",
+              "body_marker": "ext-db-ok"
+            }
+          },
+          {
+            "name": "app-denied",
+            "expect": "deny",
+            "source": {
+              "labels": {
+                "role": "app"
+              }
+            },
+            "port": 8080
+          }
+        ]
+      },
+      "depends_on": [
+        "db-reachable"
+      ],
+      "timeout": "60s"
+    },
+    {
+      "id": "batch-cache-blocked",
+      "kind": "network-policy",
+      "points": 1,
+      "feedback": "role=batch 클라이언트도 cache에 8080으로 접속할 수 없어야 합니다. default-deny 정책의 podSelector가 namespace의 모든 Pod를 골라야 합니다(podSelector: {}). 특정 라벨의 Pod만 고르면 다른 Pod는 제한 없이 cache에 접속합니다. 이 항목은 cache-ready와 batch-reachable이 통과해야 평가됩니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Service",
+        "namespace": "${namespace}",
+        "name": "cache"
+      },
+      "args": {
+        "expectations": [
+          {
+            "name": "control-allowed",
+            "expect": "allow",
+            "source": {
+              "namespace": "${namespace}-ext",
+              "labels": {
+                "role": "control"
+              }
+            },
+            "port": 8080,
+            "http": {
+              "path": "/",
+              "body_marker": "cache-ok"
+            }
+          },
+          {
+            "name": "batch-denied",
+            "expect": "deny",
+            "source": {
+              "labels": {
+                "role": "batch"
+              }
+            },
+            "port": 8080
+          }
+        ]
+      },
+      "depends_on": [
+        "cache-ready",
+        "batch-reachable"
+      ],
+      "timeout": "60s"
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/app.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/policies.yaml"
+      }
+    }
+  ],
+  "initial_expected": {
+    "db-ready": "PASS",
+    "cache-ready": "PASS",
+    "db-reachable": "PASS",
+    "batch-reachable": "PASS",
+    "cache-blocked": "FAIL",
+    "admin-blocked": "FAIL",
+    "other-ns-blocked": "FAIL",
+    "batch-cache-blocked": "FAIL"
+  },
+  "initial_score": 4,
+  "cases": [
+    {
+      "id": "deny-all",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/deny-all.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "db-ready": "PASS",
+        "cache-ready": "PASS",
+        "db-reachable": "FAIL",
+        "batch-reachable": "FAIL",
+        "cache-blocked": "FAIL",
+        "admin-blocked": "FAIL",
+        "other-ns-blocked": "FAIL",
+        "batch-cache-blocked": "FAIL"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "dns-only",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/dns-only.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "db-ready": "PASS",
+        "cache-ready": "PASS",
+        "db-reachable": "FAIL",
+        "batch-reachable": "FAIL",
+        "cache-blocked": "FAIL",
+        "admin-blocked": "FAIL",
+        "other-ns-blocked": "FAIL",
+        "batch-cache-blocked": "FAIL"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "any-db-port",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/any-db-port.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "db-ready": "PASS",
+        "cache-ready": "PASS",
+        "db-reachable": "PASS",
+        "batch-reachable": "PASS",
+        "cache-blocked": "PASS",
+        "admin-blocked": "FAIL",
+        "other-ns-blocked": "PASS",
+        "batch-cache-blocked": "PASS"
+      },
+      "expected_score": 7
+    },
+    {
+      "id": "anywhere-8080",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/anywhere-8080.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "db-ready": "PASS",
+        "cache-ready": "PASS",
+        "db-reachable": "PASS",
+        "batch-reachable": "PASS",
+        "cache-blocked": "FAIL",
+        "admin-blocked": "PASS",
+        "other-ns-blocked": "FAIL",
+        "batch-cache-blocked": "FAIL"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "db-any-namespace",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/db-any-namespace.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "db-ready": "PASS",
+        "cache-ready": "PASS",
+        "db-reachable": "PASS",
+        "batch-reachable": "PASS",
+        "cache-blocked": "PASS",
+        "admin-blocked": "PASS",
+        "other-ns-blocked": "FAIL",
+        "batch-cache-blocked": "PASS"
+      },
+      "expected_score": 7
+    },
+    {
+      "id": "app-only",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/app-only.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "db-ready": "PASS",
+        "cache-ready": "PASS",
+        "db-reachable": "PASS",
+        "batch-reachable": "PASS",
+        "cache-blocked": "PASS",
+        "admin-blocked": "PASS",
+        "other-ns-blocked": "PASS",
+        "batch-cache-blocked": "FAIL"
+      },
+      "expected_score": 7
+    },
+    {
+      "id": "allow-app-only",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/allow-app-only.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "db-ready": "PASS",
+        "cache-ready": "PASS",
+        "db-reachable": "PASS",
+        "batch-reachable": "FAIL",
+        "cache-blocked": "PASS",
+        "admin-blocked": "PASS",
+        "other-ns-blocked": "PASS",
+        "batch-cache-blocked": "FAIL"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "alternative-single-policy",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-single-policy.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "db-ready": "PASS",
+        "cache-ready": "PASS",
+        "db-reachable": "PASS",
+        "batch-reachable": "PASS",
+        "cache-blocked": "PASS",
+        "admin-blocked": "PASS",
+        "other-ns-blocked": "PASS",
+        "batch-cache-blocked": "PASS"
+      },
+      "expected_score": 8
+    },
+    {
+      "id": "alternative-match-expressions",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-match-expressions.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "db-ready": "PASS",
+        "cache-ready": "PASS",
+        "db-reachable": "PASS",
+        "batch-reachable": "PASS",
+        "cache-blocked": "PASS",
+        "admin-blocked": "PASS",
+        "other-ns-blocked": "PASS",
+        "batch-cache-blocked": "PASS"
+      },
+      "expected_score": 8
+    }
+  ]
+}

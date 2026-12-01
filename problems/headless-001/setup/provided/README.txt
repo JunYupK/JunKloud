@@ -1,0 +1,4 @@
+StatefulSet web (Pods web-0 and web-1, port 8080) and Deployment reader exist in ${namespace}. The StatefulSet names the Service web as its serviceName, but no Service web exists yet, so web-0.web and web-1.web do not resolve. reader requests http://web-0.web:8080/ and http://web-1.web:8080/ every 2 seconds and logs, for example, "reader: web-0 answered hello from web-0" or "reader: web-0 unreachable". Create the headless Service web (see the question).
+
+Provided multi-architecture base: docker.io/library/busybox:1.37.0@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e
+Use image docker.io/library/busybox:1.37.0 and imagePullPolicy: Never in Kubernetes workloads. Runtime imports this exact version tag from the pinned digest above for the native node architecture; the environment certificate records that digest.

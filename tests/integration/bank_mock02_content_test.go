@@ -28,9 +28,10 @@ import (
 //	Task 3 (deployment):   helm-rollback-001, recreate-strategy-001
 //	Task 4 (observability): logs-hunt-001, scheduling-fix-001
 //	Task 5 (environment-security): sa-token-001, config-volume-001, fsgroup-001, pod-log-rbac-001
+//	Task 6 (networking): headless-001, egress-policy-001
 
 // mock02IDs lists every mock-02 problem written so far, in task order.
-var mock02IDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001", "helm-rollback-001", "recreate-strategy-001", "logs-hunt-001", "scheduling-fix-001", "sa-token-001", "config-volume-001", "fsgroup-001", "pod-log-rbac-001"}
+var mock02IDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001", "helm-rollback-001", "recreate-strategy-001", "logs-hunt-001", "scheduling-fix-001", "sa-token-001", "config-volume-001", "fsgroup-001", "pod-log-rbac-001", "headless-001", "egress-policy-001"}
 
 // mock02DesignBuildIDs is the design-build-2 coverage group.
 var mock02DesignBuildIDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001"}
@@ -43,6 +44,9 @@ var mock02ObservabilityIDs = []string{"logs-hunt-001", "scheduling-fix-001"}
 
 // mock02SecurityIDs is the environment-security-2 coverage group.
 var mock02SecurityIDs = []string{"sa-token-001", "config-volume-001", "fsgroup-001", "pod-log-rbac-001"}
+
+// mock02NetworkingIDs is the networking-2 coverage group.
+var mock02NetworkingIDs = []string{"headless-001", "egress-policy-001"}
 
 const (
 	mock02DesignBuildCompetency = "Design and build workloads with observable application behavior"
@@ -64,6 +68,8 @@ var mock02Competencies = map[string][]string{
 	"config-volume-001":     {"ConfigMap", "Secret"},
 	"fsgroup-001":           {"SecurityContext and capabilities"},
 	"pod-log-rbac-001":      {"authentication and authorization", "ServiceAccount"},
+	"headless-001":          {"Service access and troubleshooting"},
+	"egress-policy-001":     {"NetworkPolicy"},
 }
 
 var mock02Domains = map[string]string{
@@ -78,6 +84,8 @@ var mock02Domains = map[string]string{
 	"config-volume-001":     model.DomainEnvironmentSecurity,
 	"fsgroup-001":           model.DomainEnvironmentSecurity,
 	"pod-log-rbac-001":      model.DomainEnvironmentSecurity,
+	"headless-001":          model.DomainNetworking,
+	"egress-policy-001":     model.DomainNetworking,
 }
 
 var mock02Types = map[string]string{
@@ -92,6 +100,8 @@ var mock02Types = map[string]string{
 	"config-volume-001":     "build",
 	"fsgroup-001":           "behavioral",
 	"pod-log-rbac-001":      "modify",
+	"headless-001":          "build",
+	"egress-policy-001":     "behavioral",
 }
 
 var mock02Difficulties = map[string]string{
@@ -106,6 +116,8 @@ var mock02Difficulties = map[string]string{
 	"config-volume-001":     "medium",
 	"fsgroup-001":           "hard",
 	"pod-log-rbac-001":      "hard",
+	"headless-001":          "easy",
+	"egress-policy-001":     "hard",
 }
 
 var mock02Points = map[string]int{
@@ -120,6 +132,8 @@ var mock02Points = map[string]int{
 	"config-volume-001":     6,
 	"fsgroup-001":           7,
 	"pod-log-rbac-001":      8,
+	"headless-001":          6,
+	"egress-policy-001":     8,
 }
 
 // mock02InitialScores pins the score of the untouched environment.
@@ -135,6 +149,9 @@ var mock02InitialScores = map[string]int{
 	"config-volume-001":     1,
 	"fsgroup-001":           1,
 	"pod-log-rbac-001":      4,
+	"headless-001":          1,
+	// Prediction, not certified: with no policy every denied source connects.
+	"egress-policy-001": 4,
 }
 
 var mock02Capabilities = map[string][]string{
@@ -149,6 +166,8 @@ var mock02Capabilities = map[string][]string{
 	"config-volume-001":     nil,
 	"fsgroup-001":           nil,
 	"pod-log-rbac-001":      nil,
+	"headless-001":          nil,
+	"egress-policy-001":     {"network-policy"},
 }
 
 // mock02Cases maps problem ID -> case ID -> expected score. The table pins the
@@ -241,6 +260,28 @@ var mock02Cases = map[string]map[string]int{
 		"all-resources":           6,
 		"alternative-split-roles": 8,
 	},
+	"headless-001": {
+		"cluster-ip":                    4,
+		"wrong-selector":                3,
+		"extra-selector-label":          3,
+		"other-name":                    1,
+		"wrong-port":                    4,
+		"alternative-named-target-port": 6,
+	},
+	// Predictions for an enforcing host: not certified (the sandbox does not
+	// enforce NetworkPolicy). TestMock02EgressPolicyContracts derives every
+	// vector below from the policies of the case with an offline evaluator.
+	"egress-policy-001": {
+		"deny-all":                      2,
+		"dns-only":                      2,
+		"any-db-port":                   7,
+		"anywhere-8080":                 5,
+		"db-any-namespace":              7,
+		"app-only":                      7,
+		"allow-app-only":                6,
+		"alternative-single-policy":     8,
+		"alternative-match-expressions": 8,
+	},
 }
 
 // mock02Order pins each package's criteria, in order.
@@ -256,6 +297,8 @@ var mock02Order = map[string][]string{
 	"config-volume-001":     {"config-volume", "secret-volume", "ready", "config-output", "secret-mode", "secret-unchanged"},
 	"fsgroup-001":           {"ready", "run-as-user", "run-as-group", "fs-group", "process-uid", "process-gid", "volume-write"},
 	"pod-log-rbac-001":      {"get-pods", "get-logs", "no-list-watch", "no-delete", "no-exec", "one-namespace", "nothing-else", "default-sa"},
+	"headless-001":          {"web-ready", "headless", "selector", "port", "service-answers", "pod-dns"},
+	"egress-policy-001":     {"db-ready", "cache-ready", "db-reachable", "batch-reachable", "cache-blocked", "admin-blocked", "other-ns-blocked", "batch-cache-blocked"},
 }
 
 // mock02Phrases are pinned in each question: every graded literal and every
@@ -425,6 +468,44 @@ var mock02Phrases = map[string][]string{
 		"not removed when the problem is reset",
 		"Each requirement is worth 1 point",
 	},
+	"headless-001": {
+		"StatefulSet `web`",
+		"Deployment `reader`",
+		"`reader: web-0 answered hello from web-0`",
+		"`reader: web-0 unreachable`",
+		"headless Service named `web`",
+		"`clusterIP: None`",
+		"exactly the label `app: web`",
+		"port name `http`",
+		"port `8080`",
+		"`hello from web-`",
+		"10-second stability window, 90-second limit",
+		"60-second limit",
+		"keeps requesting by itself",
+		"Each requirement is worth 1 point",
+	},
+	"egress-policy-001": {
+		"Deployments `db`, `cache` and `client`",
+		"`role: db`",
+		"`role: cache`",
+		"`db-ok`",
+		"`db-admin-ok`",
+		"`cache-ok`",
+		"`${namespace}-ext`",
+		"`ext-db-ok`",
+		"NetworkPolicies in `${namespace}` only",
+		"every Pod in `${namespace}`",
+		"keeps DNS working",
+		"TCP port `8080`",
+		"Blocked means that the connection times out while an allowed client reaches the same Pod",
+		"`role: app`",
+		"`role: batch`",
+		"`role: control`",
+		"10-second stability window, 90-second limit",
+		"60-second limit",
+		"this point needs",
+		"Each requirement is worth 1 point",
+	},
 }
 
 // mock02UngradedClauses may appear in no question: a "do not change X"
@@ -447,6 +528,10 @@ func mock02Load(t *testing.T) []model.Problem {
 }
 
 // The tables describe exactly the packages in mock02IDs.
+// TestMock02BankPreflight runs the static half of validation (criterion
+// arguments against the real checkers) for every mock-02 package.
+func TestMock02BankPreflight(t *testing.T) { preflightBank(t, mock02Load(t)) }
+
 func TestMock02ContentTables(t *testing.T) {
 	for _, table := range []int{len(mock02Competencies), len(mock02Domains), len(mock02Types), len(mock02Difficulties), len(mock02Points),
 		len(mock02InitialScores), len(mock02Capabilities), len(mock02Cases), len(mock02Order), len(mock02Phrases)} {
@@ -2484,6 +2569,7 @@ func TestMock02ContentCoverage(t *testing.T) {
 		"deployment-2":           {model.DomainDeployment, 15, mock02DeploymentIDs},
 		"observability-2":        {model.DomainObservability, 10, mock02ObservabilityIDs},
 		"environment-security-2": {model.DomainEnvironmentSecurity, 25, mock02SecurityIDs},
+		"networking-2":           {model.DomainNetworking, 14, mock02NetworkingIDs},
 	}
 	found := map[string]int{}
 	for _, g := range readCoverageGroups(t) {
@@ -2497,5 +2583,671 @@ func TestMock02ContentCoverage(t *testing.T) {
 		testutil.Equal(t, g.Points, w.points)
 		testutil.Equal(t, g.Problems, w.problems)
 	}
-	testutil.Equal(t, found, map[string]int{"design-build-2": 1, "deployment-2": 1, "observability-2": 1, "environment-security-2": 1})
+	testutil.Equal(t, found, map[string]int{"design-build-2": 1, "deployment-2": 1, "observability-2": 1, "environment-security-2": 1, "networking-2": 1})
+}
+
+// ------------------------------------------------------------ headless-001
+
+const (
+	headlessWebScript    = `mkdir -p /www && echo "hello from $(hostname)" > /www/index.html && exec httpd -f -p 8080 -h /www`
+	headlessReaderScript = `while true; do for n in web-0 web-1; do if b=$(wget -qO- -T 2 "http://$n.web:8080/" 2>/dev/null); then echo "reader: $n answered $b"; else echo "reader: $n unreachable"; fi; done; sleep 2; done`
+)
+
+func headlessService(ns string) map[string]any {
+	return map[string]any{
+		"apiVersion": "v1", "kind": "Service",
+		"metadata": map[string]any{"name": "web", "namespace": ns},
+		"spec": map[string]any{
+			"clusterIP": "None",
+			"selector":  npLabels("app", "web"),
+			"ports":     []any{map[string]any{"name": "http", "port": 8080, "targetPort": 8080, "protocol": "TCP"}},
+		},
+	}
+}
+
+func TestMock02HeadlessContracts(t *testing.T) {
+	p := loadGroup(t, []string{"headless-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-headless-001-a jk-headless-001-b]")
+	testutil.Equal(t, len(p.Scope.ClusterResources), 0)
+	testutil.Equal(t, len(p.Scope.Namespaces), 0)
+
+	// Setup: the StatefulSet that names a governing Service `web` which does
+	// not exist, and the reader that asks for the Pod DNS names. No Service.
+	setup := mock02Group(t, p, "setup", p.Setup)
+	testutil.Equal(t, setup.order, []string{"StatefulSet/web", "Deployment/reader"})
+	testutil.Equal(t, len(setup.deleted), 0)
+	sts := setup.objs["StatefulSet/web"]
+	testutil.Equal(t, nestedString(t, sts, "metadata", "namespace"), ns)
+	testutil.Equal(t, nestedString(t, sts, "spec", "replicas"), "2")
+	testutil.Equal(t, nestedString(t, sts, "spec", "serviceName"), "web")
+	sameJSON(t, "statefulset selector", nestedMap(t, sts, "spec", "selector")["matchLabels"], npLabels("app", "web"))
+	sameJSON(t, "statefulset labels", nestedMap(t, sts, "spec", "template", "metadata")["labels"], npLabels("app", "web"))
+	web := appContainer(t, "web", sts)
+	testutil.Equal(t, web["name"], any("web"))
+	testutil.Equal(t, web["image"], any(mock02Image))
+	testutil.Equal(t, web["imagePullPolicy"], any("Never"))
+	sameJSON(t, "web command", web["command"], []any{"sh", "-c", headlessWebScript})
+	sameJSON(t, "web ports", web["ports"], []any{map[string]any{"name": "http", "containerPort": 8080}})
+	if _, has := web["readinessProbe"]; has {
+		t.Error("web must not declare a readinessProbe")
+	}
+	reader := setup.objs["Deployment/reader"]
+	testutil.Equal(t, nestedString(t, reader, "metadata", "namespace"), ns)
+	rc := mock02DeployContainerNamed(t, reader, "reader")
+	testutil.Equal(t, rc["image"], any(mock02Image))
+	testutil.Equal(t, rc["imagePullPolicy"], any("Never"))
+	sameJSON(t, "reader command", rc["command"], []any{"sh", "-c", headlessReaderScript})
+
+	// Solution: one headless Service.
+	sol := mock02Group(t, p, "solution", p.Solution)
+	testutil.Equal(t, sol.order, []string{"Service/web"})
+	testutil.Equal(t, len(sol.deleted), 0)
+	sameJSON(t, "solution Service", sol.objs["Service/web"], headlessService(ns))
+
+	// Criteria.
+	crit := mock02Criteria(p)
+	stsRef := model.ObjectRef{APIVersion: "apps/v1", Kind: "StatefulSet", Namespace: "${namespace}", Name: "web"}
+	svcRef := model.ObjectRef{APIVersion: "v1", Kind: "Service", Namespace: "${namespace}", Name: "web"}
+	readerRef := model.ObjectRef{APIVersion: "apps/v1", Kind: "Deployment", Namespace: "${namespace}", Name: "reader"}
+	c := crit["web-ready"]
+	testutil.Equal(t, c.Kind, model.CriterionReady)
+	testutil.Equal(t, c.Target, stsRef)
+	sameJSON(t, "web-ready args", c.Args, map[string]any{"replicas": 2})
+	testutil.Equal(t, c.Timeout, 90*time.Second)
+	testutil.Equal(t, len(c.DependsOn), 0)
+	for id, fields := range map[string][]any{
+		"headless": {map[string]any{"path": "spec.clusterIP", "equals": "None"}},
+		"selector": {map[string]any{"path": "spec.selector", "equals": map[string]any{"app": "web"}}},
+		"port":     {map[string]any{"path": "spec.ports[name=http].port", "equals": 8080}},
+	} {
+		c := crit[id]
+		testutil.Equal(t, c.Kind, model.CriterionField)
+		testutil.Equal(t, c.Target, svcRef)
+		sameJSON(t, id+" args", c.Args, map[string]any{"fields": fields})
+		testutil.Equal(t, len(c.DependsOn), 0)
+	}
+	c = crit["service-answers"]
+	testutil.Equal(t, c.Kind, model.CriterionHTTP)
+	testutil.Equal(t, c.Target, svcRef)
+	sameJSON(t, "service-answers args", c.Args, map[string]any{"port": 8080, "path": "/", "body_marker": "hello from web-"})
+	testutil.Equal(t, c.DependsOn, []string{"web-ready", "selector"})
+	testutil.Equal(t, c.Timeout, 60*time.Second)
+	c = crit["pod-dns"]
+	testutil.Equal(t, c.Kind, model.CriterionLogs)
+	testutil.Equal(t, c.Target, readerRef)
+	sameJSON(t, "pod-dns args", c.Args, map[string]any{"container": "reader", "wait": true, "matches": []any{
+		"(?m)^reader: web-0 answered hello from web-0$", "(?m)^reader: web-1 answered hello from web-1$"}})
+	testutil.Equal(t, c.DependsOn, []string{"headless", "selector"})
+	testutil.Equal(t, c.Timeout, 60*time.Second)
+
+	// Cases: the solution Service with exactly one named mistake.
+	mutations := map[string]func(o map[string]any){
+		"cluster-ip":     func(o map[string]any) { delete(mock02Specs(t, o, "spec"), "clusterIP") },
+		"wrong-selector": func(o map[string]any) { mock02Specs(t, o, "spec")["selector"] = npLabels("app", "web-server") },
+		"extra-selector-label": func(o map[string]any) {
+			mock02Specs(t, o, "spec")["selector"] = npLabels("app", "web", "tier", "frontend")
+		},
+		"other-name": func(o map[string]any) { mock02Specs(t, o, "metadata")["name"] = "web-headless" },
+		"wrong-port": func(o map[string]any) {
+			mock02Specs(t, o, "spec")["ports"] = []any{map[string]any{"name": "http", "port": 80, "targetPort": 8080, "protocol": "TCP"}}
+		},
+		"alternative-named-target-port": func(o map[string]any) {
+			spec := mock02Specs(t, o, "spec")
+			spec["ports"] = []any{map[string]any{"name": "http", "port": 8080, "targetPort": "http", "protocol": "TCP"}}
+			spec["publishNotReadyAddresses"] = true
+		},
+	}
+	testutil.Equal(t, len(mutations), len(p.Cases))
+	for _, cs := range p.Cases {
+		mutate, ok := mutations[cs.ID]
+		if !ok {
+			t.Fatalf("no contract for case %s", cs.ID)
+		}
+		g := mock02Group(t, p, cs.ID, cs.Actions)
+		testutil.Equal(t, len(g.deleted), 0)
+		want := mock02Clone(t, headlessService(ns))
+		mutate(want)
+		testutil.Equal(t, len(g.order), 1)
+		sameJSON(t, cs.ID+" Service", g.objs[g.order[0]], want)
+
+		// The criteria this Service earns, derived from its facts. A Service
+		// named other than `web` leaves every criterion on Service web without
+		// an object.
+		svc := g.objs[g.order[0]]
+		exists := nestedString(t, svc, "metadata", "name") == "web"
+		spec := mock02Specs(t, svc, "spec")
+		clusterIP, _ := spec["clusterIP"].(string)
+		sel, _ := spec["selector"].(map[string]any)
+		headless := exists && clusterIP == "None"
+		selector := exists && len(sel) == 1 && sel["app"] == any("web")
+		selects := exists && len(sel) > 0
+		for k, v := range sel {
+			if k != "app" || v != any("web") {
+				selects = false
+			}
+		}
+		var portOK, reaches bool
+		for _, raw := range spec["ports"].([]any) {
+			pm := raw.(map[string]any)
+			if fmt.Sprint(pm["port"]) == "8080" {
+				reaches = exists && (fmt.Sprint(pm["targetPort"]) == "8080" || pm["targetPort"] == any("http"))
+				portOK = exists && pm["name"] == any("http")
+			}
+		}
+		pass := map[string]bool{
+			"web-ready":       true,
+			"headless":        headless,
+			"selector":        selector,
+			"port":            portOK,
+			"service-answers": selector && reaches && selects,
+			"pod-dns":         headless && selector && selects,
+		}
+		for id, ok := range pass {
+			status := model.StatusFail
+			if ok {
+				status = model.StatusPass
+			}
+			if cs.Expected[id] != status {
+				t.Errorf("case %s criterion %s: the Service earns %s, expected %s", cs.ID, id, status, cs.Expected[id])
+			}
+		}
+	}
+
+	// Initial state: no Service, so only the StatefulSet criterion passes.
+	for _, id := range mock02Order["headless-001"] {
+		want := model.StatusFail
+		if id == "web-ready" {
+			want = model.StatusPass
+		}
+		if p.InitialExpected[id] != want {
+			t.Errorf("initial %s = %s, want %s", id, p.InitialExpected[id], want)
+		}
+	}
+
+	// README: states the objects and carries no number that contradicts the
+	// graded values.
+	readme := string(p.Files["setup/provided/README.txt"])
+	for _, lit := range []string{"StatefulSet web", "Deployment reader", "web-0.web", "port 8080", "reader: web-0 answered hello from web-0"} {
+		if !strings.Contains(readme, lit) {
+			t.Errorf("the handout must state %q", lit)
+		}
+	}
+	for _, bad := range []string{"suggested", "Suggested", "recommended"} {
+		if strings.Contains(readme, bad) {
+			t.Errorf("the handout has boilerplate %q", bad)
+		}
+	}
+	expl := string(p.Files["explanation.ko.md"])
+	for _, lit := range []string{"clusterIP: None", "serviceName", "web-0.web", "kubectl get endpointslice", "cluster-ip", "wrong-selector", "extra-selector-label", "other-name", "wrong-port",
+		"alternative-named-target-port", "web-ready", "headless", "selector", "port", "service-answers", "pod-dns",
+		"https://kubernetes.io/docs/concepts/services-networking/service/#headless-services",
+		"https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#stable-network-id"} {
+		if !strings.Contains(expl, lit) {
+			t.Errorf("the explanation must mention %q", lit)
+		}
+	}
+}
+
+// mock02DeployContainerNamed returns the container with the given name of a
+// Deployment's Pod template.
+func mock02DeployContainerNamed(t *testing.T, deploy map[string]any, name string) map[string]any {
+	t.Helper()
+	return mock02PodContainer(t, map[string]any{"spec": mock02PodSpec(t, deploy)}, false, name)
+}
+
+// -------------------------------------------------------- egress-policy-001
+
+const (
+	egressDBScript    = `mkdir -p /www /adm && printf db-ok > /www/index.html && printf db-admin-ok > /adm/index.html && httpd -p 9090 -h /adm && exec httpd -f -p 8080 -h /www`
+	egressCacheScript = `mkdir -p /www && printf cache-ok > /www/index.html && exec httpd -f -p 8080 -h /www`
+	egressExtScript   = `mkdir -p /www && printf ext-db-ok > /www/index.html && exec httpd -f -p 8080 -h /www`
+	egressSleepScript = `exec sleep 86400`
+)
+
+// egressPod is a Pod identity of the offline evaluator.
+type egressPod struct {
+	ns     string
+	labels map[string]string
+}
+
+// egressMatchSelector reports whether a LabelSelector (matchLabels and
+// matchExpressions; an empty selector matches everything) matches labels.
+func egressMatchSelector(t *testing.T, sel any, labels map[string]string) bool {
+	t.Helper()
+	m, _ := sel.(map[string]any)
+	for k, v := range m {
+		switch k {
+		case "matchLabels":
+			for lk, lv := range v.(map[string]any) {
+				if labels[lk] != fmt.Sprint(lv) {
+					return false
+				}
+			}
+		case "matchExpressions":
+			for _, raw := range v.([]any) {
+				e := raw.(map[string]any)
+				key, op := fmt.Sprint(e["key"]), fmt.Sprint(e["operator"])
+				val, has := labels[key]
+				in := false
+				for _, x := range e["values"].([]any) {
+					in = in || fmt.Sprint(x) == val
+				}
+				switch op {
+				case "In":
+					if !has || !in {
+						return false
+					}
+				case "NotIn":
+					if has && in {
+						return false
+					}
+				case "Exists":
+					if !has {
+						return false
+					}
+				case "DoesNotExist":
+					if has {
+						return false
+					}
+				default:
+					t.Fatalf("selector operator %q is not modelled", op)
+				}
+			}
+		default:
+			t.Fatalf("selector field %q is not modelled", k)
+		}
+	}
+	return true
+}
+
+// egressAllowed models the egress side of NetworkPolicy for a connection from
+// src to dst (after the Service's DNAT): a Pod that no Egress policy selects
+// may go anywhere; otherwise a rule of some selecting policy must match the
+// destination and the port. Only ports and TCP/UDP peers by podSelector and
+// namespaceSelector are modelled (every package policy uses nothing else).
+func egressAllowed(t *testing.T, policies []map[string]any, src, dst egressPod, port int, proto string) bool {
+	t.Helper()
+	selected := false
+	for _, pol := range policies {
+		if nestedString(t, pol, "metadata", "namespace") != src.ns {
+			continue
+		}
+		spec := mock02Specs(t, pol, "spec")
+		isEgress := false
+		for _, ty := range spec["policyTypes"].([]any) {
+			isEgress = isEgress || ty == any("Egress")
+		}
+		if !isEgress || !egressMatchSelector(t, spec["podSelector"], src.labels) {
+			continue
+		}
+		selected = true
+		rules, _ := spec["egress"].([]any)
+		for _, raw := range rules {
+			rule := raw.(map[string]any)
+			peerOK := true
+			if peers, ok := rule["to"].([]any); ok && len(peers) > 0 {
+				peerOK = false
+				for _, pr := range peers {
+					peer := pr.(map[string]any)
+					if _, ok := peer["ipBlock"]; ok {
+						t.Fatal("ipBlock is not modelled")
+					}
+					nsSel, hasNS := peer["namespaceSelector"]
+					podSel, hasPod := peer["podSelector"]
+					ok := true
+					if hasNS {
+						ok = ok && egressMatchSelector(t, nsSel, map[string]string{"kubernetes.io/metadata.name": dst.ns})
+					} else {
+						ok = ok && dst.ns == src.ns // a podSelector alone stays in the policy's namespace
+					}
+					if hasPod {
+						ok = ok && egressMatchSelector(t, podSel, dst.labels)
+					}
+					peerOK = peerOK || ok
+				}
+			}
+			portOK := true
+			if ports, ok := rule["ports"].([]any); ok && len(ports) > 0 {
+				portOK = false
+				for _, pr := range ports {
+					pm := pr.(map[string]any)
+					pp := fmt.Sprint(pm["protocol"])
+					if pp == "<nil>" {
+						pp = "TCP"
+					}
+					portOK = portOK || (pp == proto && fmt.Sprint(pm["port"]) == fmt.Sprint(port))
+				}
+			}
+			if peerOK && portOK {
+				return true
+			}
+		}
+	}
+	return !selected
+}
+
+// egressVector derives the status of every criterion of egress-policy-001
+// from the policies in force, following the checker's rules: an allow
+// expectation connects when the source resolves the name and may reach the
+// Pod; a deny expectation holds only if the denied source resolved the name
+// (a DNS failure is FAIL because the control source resolved) and timed out
+// at every ready Pod while the control source in the unrestricted namespace
+// connected; criteria behind a FAILed prerequisite FAIL.
+func egressVector(t *testing.T, ns string, policies []map[string]any) map[string]string {
+	t.Helper()
+	ext := ns + "-ext"
+	dns := egressPod{"kube-system", map[string]string{"k8s-app": "kube-dns"}}
+	db := egressPod{ns, map[string]string{"app": "db", "role": "db"}}
+	cache := egressPod{ns, map[string]string{"app": "cache", "role": "cache"}}
+	extDB := egressPod{ext, map[string]string{"app": "ext-db", "role": "db"}}
+	app := egressPod{ns, map[string]string{"role": "app"}}
+	batch := egressPod{ns, map[string]string{"role": "batch"}}
+	control := egressPod{ext, map[string]string{"role": "control"}}
+
+	resolves := func(src egressPod) bool { return egressAllowed(t, policies, src, dns, 53, "UDP") }
+	reaches := func(src, dst egressPod, port int) bool {
+		return resolves(src) && egressAllowed(t, policies, src, dst, port, "TCP")
+	}
+	// The control source lives in a namespace without any policy.
+	for _, dst := range []egressPod{db, cache, extDB} {
+		if !reaches(control, dst, 8080) {
+			t.Fatalf("the control source must reach %v: policies in %s must not select it", dst, ext)
+		}
+	}
+	if !reaches(control, db, 9090) {
+		t.Fatal("the control source must reach db on 9090")
+	}
+	// A deny expectation holds when the source resolves and does not connect.
+	blocked := func(src, dst egressPod, port int) bool {
+		return resolves(src) && !egressAllowed(t, policies, src, dst, port, "TCP")
+	}
+
+	got := map[string]bool{"db-ready": true, "cache-ready": true}
+	got["db-reachable"] = reaches(app, db, 8080)
+	got["batch-reachable"] = reaches(batch, db, 8080)
+	got["cache-blocked"] = got["db-reachable"] && blocked(app, cache, 8080)
+	got["admin-blocked"] = got["db-reachable"] && blocked(app, db, 9090)
+	got["other-ns-blocked"] = got["db-reachable"] && blocked(app, extDB, 8080)
+	got["batch-cache-blocked"] = got["batch-reachable"] && blocked(batch, cache, 8080)
+	out := map[string]string{}
+	for id, ok := range got {
+		out[id] = model.StatusFail
+		if ok {
+			out[id] = model.StatusPass
+		}
+	}
+	return out
+}
+
+func egressPolicies(ns string, podSel map[string]any) (deny, dns, db map[string]any) {
+	deny = npPolicy(ns, "default-deny-egress", map[string]any{}, []any{"Egress"}, nil, nil)
+	dns = npPolicy(ns, "allow-dns", podSel, []any{"Egress"}, nil, []any{egressDNSRule()})
+	db = npPolicy(ns, "allow-db", podSel, []any{"Egress"}, nil, []any{egressDBRule(npSel("role", "db"), npPorts([2]any{"TCP", 8080}))})
+	return deny, dns, db
+}
+
+func egressDNSRule() map[string]any {
+	return map[string]any{
+		"to":    []any{map[string]any{"namespaceSelector": npSel("kubernetes.io/metadata.name", "kube-system")}},
+		"ports": npPorts([2]any{"UDP", 53}, [2]any{"TCP", 53}),
+	}
+}
+
+func egressDBRule(podSel map[string]any, ports []any) map[string]any {
+	r := map[string]any{"to": []any{map[string]any{"podSelector": podSel}}}
+	if ports != nil {
+		r["ports"] = ports
+	}
+	return r
+}
+
+func TestMock02EgressPolicyContracts(t *testing.T) {
+	p := loadGroup(t, []string{"egress-policy-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	ext := ns + "-ext"
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-egress-policy-001-a jk-egress-policy-001-b]")
+	testutil.Equal(t, p.Scope.Namespaces, []string{"${namespace}-ext"})
+	testutil.Equal(t, f.Definition.Scope.Namespaces, []string{ext})
+	testutil.Equal(t, len(p.Scope.ClusterResources), 0)
+
+	// Setup: db, cache and client in the problem namespace, a second db in
+	// the -ext namespace. No NetworkPolicy exists.
+	setup := mock02Group(t, p, "setup", p.Setup)
+	testutil.Equal(t, setup.order, []string{"Deployment/db", "Service/db", "Deployment/cache", "Service/cache", "Deployment/client", "Deployment/ext-db", "Service/ext-db"})
+	testutil.Equal(t, len(setup.deleted), 0)
+	type workload struct {
+		name, ns, app, role, script string
+		ports                       []any
+	}
+	http := map[string]any{"name": "http", "containerPort": 8080}
+	admin := map[string]any{"name": "admin", "containerPort": 9090}
+	for _, w := range []workload{
+		{"db", ns, "db", "db", egressDBScript, []any{http, admin}},
+		{"cache", ns, "cache", "cache", egressCacheScript, []any{http}},
+		{"client", ns, "client", "app", egressSleepScript, nil},
+		{"ext-db", ext, "ext-db", "db", egressExtScript, []any{http}},
+	} {
+		d := setup.objs["Deployment/"+w.name]
+		testutil.Equal(t, nestedString(t, d, "metadata", "namespace"), w.ns)
+		testutil.Equal(t, nestedString(t, d, "spec", "replicas"), "1")
+		sameJSON(t, w.name+" selector", nestedMap(t, d, "spec", "selector")["matchLabels"], npLabels("app", w.app))
+		sameJSON(t, w.name+" template labels", nestedMap(t, d, "spec", "template", "metadata")["labels"], npLabels("app", w.app, "role", w.role))
+		c := appContainer(t, w.name, d)
+		testutil.Equal(t, c["name"], any(w.name))
+		testutil.Equal(t, c["image"], any(mock02Image))
+		testutil.Equal(t, c["imagePullPolicy"], any("Never"))
+		sameJSON(t, w.name+" command", c["command"], []any{"sh", "-c", w.script})
+		if w.ports != nil {
+			sameJSON(t, w.name+" ports", c["ports"], w.ports)
+		}
+		// No kubelet probe: a default-deny policy must not be able to flip
+		// the Pod to NotReady (node-to-Pod traffic is CNI-dependent).
+		if _, has := c["readinessProbe"]; has {
+			t.Errorf("%s must not declare a readinessProbe", w.name)
+		}
+	}
+	svcSpec := func(app string, ports ...any) map[string]any {
+		return map[string]any{"type": "ClusterIP", "selector": npLabels("app", app), "ports": ports}
+	}
+	sp := func(name string, port int) any {
+		return map[string]any{"name": name, "port": port, "targetPort": port, "protocol": "TCP"}
+	}
+	sameJSON(t, "Service db", setup.objs["Service/db"]["spec"], svcSpec("db", sp("http", 8080), sp("admin", 9090)))
+	sameJSON(t, "Service cache", setup.objs["Service/cache"]["spec"], svcSpec("cache", sp("http", 8080)))
+	sameJSON(t, "Service ext-db", setup.objs["Service/ext-db"]["spec"], svcSpec("ext-db", sp("http", 8080)))
+	testutil.Equal(t, nestedString(t, setup.objs["Service/ext-db"], "metadata", "namespace"), ext)
+	for _, n := range []string{"db", "cache"} {
+		testutil.Equal(t, nestedString(t, setup.objs["Service/"+n], "metadata", "namespace"), ns)
+	}
+
+	// Criteria.
+	crit := mock02Criteria(p)
+	svcRef := func(ns, name string) model.ObjectRef {
+		return model.ObjectRef{APIVersion: "v1", Kind: "Service", Namespace: ns, Name: name}
+	}
+	for _, r := range []struct{ id, name string }{{"db-ready", "db"}, {"cache-ready", "cache"}} {
+		c := crit[r.id]
+		testutil.Equal(t, c.Kind, model.CriterionReady)
+		testutil.Equal(t, c.Target, model.ObjectRef{APIVersion: "apps/v1", Kind: "Deployment", Namespace: "${namespace}", Name: r.name})
+		sameJSON(t, r.id+" args", c.Args, map[string]any{"replicas": 1})
+		testutil.Equal(t, c.Timeout, 90*time.Second)
+		testutil.Equal(t, len(c.DependsOn), 0)
+	}
+	src := func(role string) map[string]any { return map[string]any{"labels": map[string]any{"role": role}} }
+	control := map[string]any{"namespace": "${namespace}-ext", "labels": map[string]any{"role": "control"}}
+	allow := func(port int, marker string) map[string]any {
+		e := map[string]any{"name": "control-allowed", "expect": "allow", "source": control, "port": port}
+		if marker != "" {
+			e["http"] = map[string]any{"path": "/", "body_marker": marker}
+		}
+		return e
+	}
+	denyExp := func(name, role string, port int) map[string]any {
+		return map[string]any{"name": name, "expect": "deny", "source": src(role), "port": port}
+	}
+	for id, role := range map[string]string{"db-reachable": "app", "batch-reachable": "batch"} {
+		c := crit[id]
+		testutil.Equal(t, c.Kind, model.CriterionHTTP)
+		testutil.Equal(t, c.Target, svcRef("${namespace}", "db"))
+		sameJSON(t, id+" args", c.Args, map[string]any{"source": src(role), "port": 8080, "path": "/", "body_marker": "db-ok"})
+		testutil.Equal(t, c.DependsOn, []string{"db-ready"})
+		testutil.Equal(t, c.Timeout, 60*time.Second)
+	}
+	for _, r := range []struct {
+		id      string
+		target  model.ObjectRef
+		exps    []any
+		depends []string
+	}{
+		{"cache-blocked", svcRef("${namespace}", "cache"), []any{allow(8080, "cache-ok"), denyExp("app-denied", "app", 8080)}, []string{"cache-ready", "db-reachable"}},
+		{"admin-blocked", svcRef("${namespace}", "db"), []any{allow(9090, ""), denyExp("app-denied", "app", 9090)}, []string{"db-ready", "db-reachable"}},
+		{"other-ns-blocked", svcRef("${namespace}-ext", "ext-db"), []any{allow(8080, "ext-db-ok"), denyExp("app-denied", "app", 8080)}, []string{"db-reachable"}},
+		{"batch-cache-blocked", svcRef("${namespace}", "cache"), []any{allow(8080, "cache-ok"), denyExp("batch-denied", "batch", 8080)}, []string{"cache-ready", "batch-reachable"}},
+	} {
+		c := crit[r.id]
+		testutil.Equal(t, c.Kind, model.CriterionNetworkPolicy)
+		testutil.Equal(t, c.Target, r.target)
+		sameJSON(t, r.id+" args", c.Args, map[string]any{"expectations": r.exps})
+		testutil.Equal(t, c.DependsOn, r.depends)
+		testutil.Equal(t, c.Timeout, 60*time.Second)
+	}
+	// R1: no deny criterion is open without an allow criterion that proves
+	// the learner's policy lets the legitimate traffic through, so a policy
+	// that blocks everything cannot collect deny points.
+	byID := crit
+	for _, id := range []string{"cache-blocked", "admin-blocked", "other-ns-blocked", "batch-cache-blocked"} {
+		if !dependsOnKind(byID, crit[id], model.CriterionHTTP) {
+			t.Errorf("deny criterion %s does not depend on an allow (http) criterion", id)
+		}
+		if !dependsOnKind(byID, crit[id], model.CriterionReady) {
+			t.Errorf("network criterion %s does not depend on a ready criterion", id)
+		}
+	}
+	for _, c := range p.Criteria {
+		if bad := reservedSourceLabels(c.Args); len(bad) > 0 {
+			t.Errorf("criterion %s uses reserved source labels %v", c.ID, bad)
+		}
+	}
+
+	// Solution: three policies in the problem namespace, all Pods selected.
+	deny, dnsPol, dbPol := egressPolicies(ns, map[string]any{})
+	sol := mock02Group(t, p, "solution", p.Solution)
+	testutil.Equal(t, sol.order, []string{"NetworkPolicy/default-deny-egress", "NetworkPolicy/allow-dns", "NetworkPolicy/allow-db"})
+	testutil.Equal(t, len(sol.deleted), 0)
+	sameJSON(t, "default-deny-egress", sol.objs["NetworkPolicy/default-deny-egress"], deny)
+	sameJSON(t, "allow-dns", sol.objs["NetworkPolicy/allow-dns"], dnsPol)
+	sameJSON(t, "allow-db", sol.objs["NetworkPolicy/allow-db"], dbPol)
+
+	// Cases: each differs from the solution only in its named mistake.
+	appSel := npSel("role", "app")
+	appDeny, appDNS, appDB := egressPolicies(ns, appSel)
+	appDeny = npPolicy(ns, "default-deny-egress", appSel, []any{"Egress"}, nil, nil)
+	want := map[string][]map[string]any{
+		"deny-all": {deny},
+		"dns-only": {deny, dnsPol},
+		"any-db-port": {deny, dnsPol,
+			npPolicy(ns, "allow-db", map[string]any{}, []any{"Egress"}, nil, []any{egressDBRule(npSel("role", "db"), nil)})},
+		"anywhere-8080": {deny, dnsPol,
+			npPolicy(ns, "allow-8080-anywhere", map[string]any{}, []any{"Egress"}, nil, []any{map[string]any{"ports": npPorts([2]any{"TCP", 8080})}})},
+		"db-any-namespace": {deny, dnsPol,
+			npPolicy(ns, "allow-db", map[string]any{}, []any{"Egress"}, nil, []any{map[string]any{
+				"to":    []any{map[string]any{"namespaceSelector": map[string]any{}, "podSelector": npSel("role", "db")}},
+				"ports": npPorts([2]any{"TCP", 8080})}})},
+		"app-only":       {appDeny, appDNS, appDB},
+		"allow-app-only": {deny, appDNS, appDB},
+		"alternative-single-policy": {
+			npPolicy(ns, "egress-rules", map[string]any{}, []any{"Egress"}, nil, []any{
+				map[string]any{"ports": npPorts([2]any{"UDP", 53}, [2]any{"TCP", 53})},
+				egressDBRule(npSel("role", "db"), npPorts([2]any{"TCP", 8080})),
+			})},
+		"alternative-match-expressions": {deny,
+			npPolicy(ns, "allow-dns", map[string]any{}, []any{"Egress"}, nil, []any{map[string]any{
+				"to": []any{map[string]any{
+					"namespaceSelector": npSel("kubernetes.io/metadata.name", "kube-system"),
+					"podSelector":       npSel("k8s-app", "kube-dns")}},
+				"ports": npPorts([2]any{"UDP", 53}, [2]any{"TCP", 53})}}),
+			npPolicy(ns, "allow-db", map[string]any{}, []any{"Egress"}, nil, []any{egressDBRule(
+				map[string]any{"matchExpressions": []any{map[string]any{"key": "role", "operator": "In", "values": []any{"db"}}}},
+				npPorts([2]any{"TCP", 8080}))})},
+	}
+	testutil.Equal(t, len(want), len(p.Cases))
+	for _, c := range p.Cases {
+		exp, ok := want[c.ID]
+		if !ok {
+			t.Fatalf("no contract for case %s", c.ID)
+		}
+		g := mock02Group(t, p, c.ID, c.Actions)
+		testutil.Equal(t, len(g.deleted), 0)
+		testutil.Equal(t, len(g.order), len(exp))
+		var in []map[string]any
+		for i, key := range g.order {
+			if !strings.HasPrefix(key, "NetworkPolicy/") {
+				t.Errorf("case %s must apply only NetworkPolicies, applies %s", c.ID, key)
+			}
+			testutil.Equal(t, nestedString(t, g.objs[key], "metadata", "namespace"), ns)
+			testutil.Equal(t, key, "NetworkPolicy/"+nestedString(t, exp[i], "metadata", "name"))
+			sameJSON(t, c.ID+" "+key, g.objs[key], exp[i])
+			in = append(in, g.objs[key])
+		}
+		// The predicted vector is derived from the policies themselves.
+		got := egressVector(t, ns, in)
+		for _, id := range mock02Order[p.ID] {
+			if c.Expected[id] != got[id] {
+				t.Errorf("case %s criterion %s: the policies earn %s, expected %s", c.ID, id, got[id], c.Expected[id])
+			}
+		}
+	}
+	// The solution earns everything and the untouched environment is the
+	// initial vector.
+	var solPolicies []map[string]any
+	for _, k := range sol.order {
+		solPolicies = append(solPolicies, sol.objs[k])
+	}
+	for id, st := range egressVector(t, ns, solPolicies) {
+		if st != model.StatusPass {
+			t.Errorf("the solution fails %s", id)
+		}
+	}
+	for id, st := range egressVector(t, ns, nil) {
+		if p.InitialExpected[id] != st {
+			t.Errorf("initial %s = %s, the unrestricted namespace gives %s", id, p.InitialExpected[id], st)
+		}
+	}
+
+	// Gating proof (R1): a policy that blocks everything, or everything but
+	// DNS, must not score above the two ready points.
+	for _, name := range []string{"deny-all", "dns-only"} {
+		for _, c := range p.Cases {
+			if c.ID == name && c.ExpectedScore != 2 {
+				t.Errorf("case %s must score only the two ready criteria, scores %d", name, c.ExpectedScore)
+			}
+		}
+	}
+
+	// README: states the objects; no number or word that contradicts a graded value.
+	readme := string(p.Files["setup/provided/README.txt"])
+	for _, lit := range []string{"Deployment db", "Deployment cache", "Deployment client", "role: db", "role: cache", "db-ok", "db-admin-ok", "cache-ok", "ext-db-ok", "port 8080", "port 9090", "${namespace}-ext", "No NetworkPolicy exists yet"} {
+		if !strings.Contains(readme, lit) {
+			t.Errorf("the handout must state %q", lit)
+		}
+	}
+	for _, bad := range []string{"suggested", "Suggested", "recommended"} {
+		if strings.Contains(readme, bad) {
+			t.Errorf("the handout has boilerplate %q", bad)
+		}
+	}
+	expl := string(p.Files["explanation.ko.md"])
+	for _, lit := range []string{"podSelector: {}", "policyTypes", "kubernetes.io/metadata.name", "kube-system", "53", "kubectl get networkpolicy", "kubectl describe networkpolicy",
+		"deny-all", "dns-only", "any-db-port", "anywhere-8080", "db-any-namespace", "app-only", "allow-app-only", "alternative-single-policy", "alternative-match-expressions",
+		"db-ready", "cache-ready", "db-reachable", "batch-reachable", "cache-blocked", "admin-blocked", "other-ns-blocked", "batch-cache-blocked",
+		"https://kubernetes.io/docs/concepts/services-networking/network-policies/"} {
+		if !strings.Contains(expl, lit) {
+			t.Errorf("the explanation must mention %q", lit)
+		}
+	}
 }

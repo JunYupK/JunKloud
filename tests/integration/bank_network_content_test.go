@@ -1335,11 +1335,13 @@ func TestNetworkBankContent(t *testing.T) {
 func TestNetworkCoverage(t *testing.T) {
 	found := 0
 	for _, g := range readCoverageGroups(t) {
-		if g.Domain != model.DomainNetworking {
+		// networking-2 shares the domain; the original group is selected by
+		// its ID.
+		if g.ID != "networking" {
 			continue
 		}
+		testutil.Equal(t, g.Domain, model.DomainNetworking)
 		found++
-		testutil.Equal(t, g.ID, "networking")
 		testutil.Equal(t, g.Count, 3)
 		testutil.Equal(t, g.Points, 20)
 		testutil.Equal(t, g.Problems, networkIDs)

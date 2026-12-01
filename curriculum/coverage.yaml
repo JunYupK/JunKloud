@@ -102,6 +102,16 @@
         "ingress-001",
         "networkpolicy-001"
       ]
+    },
+    {
+      "id": "networking-2",
+      "domain": "networking",
+      "count": 2,
+      "points": 14,
+      "problems": [
+        "headless-001",
+        "egress-policy-001"
+      ]
     }
   ]
 }
