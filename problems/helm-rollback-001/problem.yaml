@@ -1,0 +1,407 @@
+{
+  "schema_version": 1,
+  "id": "helm-rollback-001",
+  "version": "1.0.0",
+  "title": "Roll back a bad Helm release revision",
+  "domain": "deployment",
+  "difficulty": "medium",
+  "type": "troubleshoot",
+  "tags": [
+    "deployment",
+    "helm"
+  ],
+  "competencies": [
+    "Deploy applications with observable release and rollout goals"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-helm-rollback-001-a",
+      "jk-helm-rollback-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "500m",
+    "memory": "192Mi"
+  },
+  "criteria": [
+    {
+      "id": "release-restored",
+      "kind": "helm",
+      "points": 1,
+      "feedback": "Helm release ledger는 deployed 상태이고 chart ledger-chart 0.1.0이며 revision이 3 이상이어야 합니다. uninstall 후 다시 설치하면 revision이 1로 돌아가 점수를 받지 못합니다.",
+      "args": {
+        "release": "ledger",
+        "status": "deployed",
+        "chart": {
+          "name": "ledger-chart",
+          "version": "0.1.0"
+        },
+        "min_revision": 3,
+        "objects": false
+      },
+      "timeout": "60s"
+    },
+    {
+      "id": "release-values",
+      "kind": "helm",
+      "points": 1,
+      "feedback": "release의 effective values가 mode=stable, keepalive=1h여야 합니다. helm get values ledger --all로 확인하세요.",
+      "args": {
+        "release": "ledger",
+        "values": [
+          {
+            "path": "mode",
+            "equals": "stable"
+          },
+          {
+            "path": "keepalive",
+            "equals": "1h"
+          }
+        ],
+        "all_values": true,
+        "objects": false
+      },
+      "timeout": "60s"
+    },
+    {
+      "id": "live-config",
+      "kind": "field",
+      "points": 1,
+      "feedback": "live Deployment ledger-web의 web 컨테이너에 MODE=stable, KEEPALIVE=1h가 적용되어야 합니다. kubectl로 직접 고친 것이 아니라 release가 적용한 값이어야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-web"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.template.spec.containers[name=web].env[name=MODE].value",
+            "equals": "stable"
+          },
+          {
+            "path": "spec.template.spec.containers[name=web].env[name=KEEPALIVE].value",
+            "equals": "1h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "ledger-web의 현재 2개 replica가 재시작 없이 10초 동안 Ready여야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-web"
+      },
+      "args": {
+        "replicas": 2
+      },
+      "timeout": "60s"
+    },
+    {
+      "id": "output",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "모든 web Pod가 mode=stable keepalive=1h 한 줄을 출력해야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-web"
+      },
+      "args": {
+        "container": "web",
+        "pods": "all",
+        "matches": [
+          "(?m)^mode=stable keepalive=1h$"
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "30s"
+    },
+    {
+      "id": "good-revision",
+      "kind": "file",
+      "points": 1,
+      "feedback": "notes.txt에 마지막으로 정상이던 revision 번호를 good_revision=<번호> 한 줄로 적으세요. helm history ledger로 확인합니다.",
+      "args": {
+        "path": "notes.txt",
+        "format": "text",
+        "matches": [
+          "^good_revision=1$"
+        ]
+      }
+    },
+    {
+      "id": "bad-key",
+      "kind": "file",
+      "points": 1,
+      "feedback": "notes.txt에 release를 망가뜨린 values 키 이름을 bad_key=<이름> 한 줄로 적으세요. helm get values ledger --revision 2로 revision 1과 비교합니다.",
+      "args": {
+        "path": "notes.txt",
+        "format": "text",
+        "matches": [
+          "^bad_key=keepalive$"
+        ]
+      }
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/release.yaml"
+      }
+    },
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/deployment.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/release.yaml"
+      }
+    },
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/deployment.yaml"
+      }
+    },
+    {
+      "kind": "file",
+      "args": {
+        "source": "solution/notes.txt",
+        "path": "notes.txt"
+      }
+    }
+  ],
+  "initial_expected": {
+    "release-restored": "FAIL",
+    "release-values": "FAIL",
+    "live-config": "FAIL",
+    "ready": "FAIL",
+    "output": "FAIL",
+    "good-revision": "FAIL",
+    "bad-key": "FAIL"
+  },
+  "initial_score": 0,
+  "cases": [
+    {
+      "id": "edit-live-only",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "solution/deployment.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "solution/notes.txt",
+            "path": "notes.txt"
+          }
+        }
+      ],
+      "expected": {
+        "release-restored": "FAIL",
+        "release-values": "FAIL",
+        "live-config": "PASS",
+        "ready": "PASS",
+        "output": "PASS",
+        "good-revision": "PASS",
+        "bad-key": "PASS"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "reinstall",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "${namespace}",
+                "name": "ledger-web"
+              },
+              {
+                "api_version": "v1",
+                "kind": "Secret",
+                "namespace": "${namespace}",
+                "name": "sh.helm.release.v1.ledger.v1"
+              },
+              {
+                "api_version": "v1",
+                "kind": "Secret",
+                "namespace": "${namespace}",
+                "name": "sh.helm.release.v1.ledger.v2"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "helm",
+          "args": {
+            "operation": "install",
+            "release": "ledger",
+            "chart": "chart",
+            "values": []
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "solution/notes.txt",
+            "path": "notes.txt"
+          }
+        }
+      ],
+      "expected": {
+        "release-restored": "FAIL",
+        "release-values": "PASS",
+        "live-config": "PASS",
+        "ready": "PASS",
+        "output": "PASS",
+        "good-revision": "PASS",
+        "bad-key": "PASS"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "no-notes",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "solution/release.yaml"
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "solution/deployment.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "release-restored": "PASS",
+        "release-values": "PASS",
+        "live-config": "PASS",
+        "ready": "PASS",
+        "output": "PASS",
+        "good-revision": "FAIL",
+        "bad-key": "FAIL"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "wrong-bad-key",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "solution/release.yaml"
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "solution/deployment.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "cases/notes-wrong-key.txt",
+            "path": "notes.txt"
+          }
+        }
+      ],
+      "expected": {
+        "release-restored": "PASS",
+        "release-values": "PASS",
+        "live-config": "PASS",
+        "ready": "PASS",
+        "output": "PASS",
+        "good-revision": "PASS",
+        "bad-key": "FAIL"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "notes-only",
+      "actions": [
+        {
+          "kind": "file",
+          "args": {
+            "source": "solution/notes.txt",
+            "path": "notes.txt"
+          }
+        }
+      ],
+      "expected": {
+        "release-restored": "FAIL",
+        "release-values": "FAIL",
+        "live-config": "FAIL",
+        "ready": "FAIL",
+        "output": "FAIL",
+        "good-revision": "PASS",
+        "bad-key": "PASS"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "alternative-upgrade",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/upgrade-release.yaml"
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "solution/deployment.yaml"
+          }
+        },
+        {
+          "kind": "file",
+          "args": {
+            "source": "solution/notes.txt",
+            "path": "notes.txt"
+          }
+        }
+      ],
+      "expected": {
+        "release-restored": "PASS",
+        "release-values": "PASS",
+        "live-config": "PASS",
+        "ready": "PASS",
+        "output": "PASS",
+        "good-revision": "PASS",
+        "bad-key": "PASS"
+      },
+      "expected_score": 7
+    }
+  ]
+}

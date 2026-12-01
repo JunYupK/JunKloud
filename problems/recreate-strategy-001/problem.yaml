@@ -1,0 +1,452 @@
+{
+  "schema_version": 1,
+  "id": "recreate-strategy-001",
+  "version": "1.0.0",
+  "title": "Switch a Deployment to the Recreate strategy",
+  "domain": "deployment",
+  "difficulty": "medium",
+  "type": "modify",
+  "tags": [
+    "deployment",
+    "rollout"
+  ],
+  "competencies": [
+    "Deploy applications with observable release and rollout goals"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-recreate-strategy-001-a",
+      "jk-recreate-strategy-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "500m",
+    "memory": "192Mi"
+  },
+  "criteria": [
+    {
+      "id": "deployment",
+      "kind": "resource",
+      "points": 1,
+      "feedback": "Deployment pulse가 있어야 합니다. 지우지 말고 기존 Deployment를 수정하세요.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "pulse"
+      }
+    },
+    {
+      "id": "strategy",
+      "kind": "field",
+      "points": 1,
+      "feedback": "spec.strategy.type이 Recreate여야 합니다. rollingUpdate 블록이 남아 있으면 API 서버가 거부하므로 함께 제거하세요.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "pulse"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.strategy.type",
+            "equals": "Recreate"
+          }
+        ]
+      },
+      "depends_on": [
+        "deployment"
+      ]
+    },
+    {
+      "id": "replicas",
+      "kind": "field",
+      "points": 1,
+      "feedback": "spec.replicas가 3이어야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "pulse"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.replicas",
+            "equals": 3
+          }
+        ]
+      },
+      "depends_on": [
+        "deployment"
+      ]
+    },
+    {
+      "id": "new-version",
+      "kind": "field",
+      "points": 1,
+      "feedback": "app 컨테이너의 환경 변수 APP_VERSION이 v2여야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "pulse"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.template.spec.containers[name=app].env[name=APP_VERSION].value",
+            "equals": "v2"
+          }
+        ]
+      },
+      "depends_on": [
+        "deployment"
+      ]
+    },
+    {
+      "id": "change-cause",
+      "kind": "field",
+      "points": 1,
+      "feedback": "Deployment metadata의 annotation kubernetes.io/change-cause가 \"release v2 with Recreate\"여야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "pulse"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "metadata.annotations['kubernetes.io/change-cause']",
+            "equals": "release v2 with Recreate"
+          }
+        ]
+      },
+      "depends_on": [
+        "deployment"
+      ]
+    },
+    {
+      "id": "history-limit",
+      "kind": "field",
+      "points": 1,
+      "feedback": "spec.revisionHistoryLimit이 3이어야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "pulse"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.revisionHistoryLimit",
+            "equals": 3
+          }
+        ]
+      },
+      "depends_on": [
+        "deployment"
+      ]
+    },
+    {
+      "id": "ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "현재 revision의 Pod 3개가 모두 재시작 없이 10초 동안 Ready여야 합니다. 옛 revision의 Pod가 남아 있으면 안 됩니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "pulse"
+      },
+      "args": {
+        "replicas": 3
+      },
+      "depends_on": [
+        "deployment"
+      ],
+      "timeout": "60s"
+    },
+    {
+      "id": "output",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "모든 app Pod가 version=v2 한 줄을 출력해야 합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "pulse"
+      },
+      "args": {
+        "container": "app",
+        "pods": "all",
+        "matches": [
+          "(?m)^version=v2$"
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "30s"
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/pulse.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "delete-owned",
+      "args": {
+        "targets": [
+          {
+            "api_version": "apps/v1",
+            "kind": "Deployment",
+            "namespace": "${namespace}",
+            "name": "pulse"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/deployment.yaml"
+      }
+    }
+  ],
+  "initial_expected": {
+    "deployment": "PASS",
+    "strategy": "FAIL",
+    "replicas": "FAIL",
+    "new-version": "FAIL",
+    "change-cause": "FAIL",
+    "history-limit": "FAIL",
+    "ready": "FAIL",
+    "output": "FAIL"
+  },
+  "initial_score": 1,
+  "cases": [
+    {
+      "id": "rolling-strategy",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "${namespace}",
+                "name": "pulse"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/rolling-strategy.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "deployment": "PASS",
+        "strategy": "FAIL",
+        "replicas": "PASS",
+        "new-version": "PASS",
+        "change-cause": "PASS",
+        "history-limit": "PASS",
+        "ready": "PASS",
+        "output": "PASS"
+      },
+      "expected_score": 7
+    },
+    {
+      "id": "no-change-cause",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "${namespace}",
+                "name": "pulse"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/no-change-cause.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "deployment": "PASS",
+        "strategy": "PASS",
+        "replicas": "PASS",
+        "new-version": "PASS",
+        "change-cause": "FAIL",
+        "history-limit": "PASS",
+        "ready": "PASS",
+        "output": "PASS"
+      },
+      "expected_score": 7
+    },
+    {
+      "id": "not-scaled",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "${namespace}",
+                "name": "pulse"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/not-scaled.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "deployment": "PASS",
+        "strategy": "PASS",
+        "replicas": "FAIL",
+        "new-version": "PASS",
+        "change-cause": "PASS",
+        "history-limit": "PASS",
+        "ready": "FAIL",
+        "output": "FAIL"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "still-v1",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "${namespace}",
+                "name": "pulse"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/still-v1.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "deployment": "PASS",
+        "strategy": "PASS",
+        "replicas": "PASS",
+        "new-version": "FAIL",
+        "change-cause": "PASS",
+        "history-limit": "PASS",
+        "ready": "PASS",
+        "output": "FAIL"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "default-history",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "${namespace}",
+                "name": "pulse"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/default-history.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "deployment": "PASS",
+        "strategy": "PASS",
+        "replicas": "PASS",
+        "new-version": "PASS",
+        "change-cause": "PASS",
+        "history-limit": "FAIL",
+        "ready": "PASS",
+        "output": "PASS"
+      },
+      "expected_score": 7
+    },
+    {
+      "id": "alternative-echo-command",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "${namespace}",
+                "name": "pulse"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-echo-command.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "deployment": "PASS",
+        "strategy": "PASS",
+        "replicas": "PASS",
+        "new-version": "PASS",
+        "change-cause": "PASS",
+        "history-limit": "PASS",
+        "ready": "PASS",
+        "output": "PASS"
+      },
+      "expected_score": 8
+    }
+  ]
+}

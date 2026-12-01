@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -23,48 +24,78 @@ import (
 // its IDs to mock02IDs and its rows to the tables below.
 //
 //	Task 2 (design-build): job-parallel-001, command-args-001, native-sidecar-001
+//	Task 3 (deployment):   helm-rollback-001, recreate-strategy-001
 
 // mock02IDs lists every mock-02 problem written so far, in task order.
-var mock02IDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001"}
+var mock02IDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001", "helm-rollback-001", "recreate-strategy-001"}
 
 // mock02DesignBuildIDs is the design-build-2 coverage group.
 var mock02DesignBuildIDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001"}
 
+// mock02DeploymentIDs is the deployment-2 coverage group.
+var mock02DeploymentIDs = []string{"helm-rollback-001", "recreate-strategy-001"}
+
+const (
+	mock02DesignBuildCompetency = "Design and build workloads with observable application behavior"
+	mock02DeploymentCompetency  = "Deploy applications with observable release and rollout goals"
+)
+
+// mock02Competencies pins each package's competency list.
+var mock02Competencies = map[string]string{
+	"job-parallel-001":      mock02DesignBuildCompetency,
+	"command-args-001":      mock02DesignBuildCompetency,
+	"native-sidecar-001":    mock02DesignBuildCompetency,
+	"helm-rollback-001":     mock02DeploymentCompetency,
+	"recreate-strategy-001": mock02DeploymentCompetency,
+}
+
 var mock02Domains = map[string]string{
-	"job-parallel-001":   model.DomainDesignBuild,
-	"command-args-001":   model.DomainDesignBuild,
-	"native-sidecar-001": model.DomainDesignBuild,
+	"job-parallel-001":      model.DomainDesignBuild,
+	"command-args-001":      model.DomainDesignBuild,
+	"native-sidecar-001":    model.DomainDesignBuild,
+	"helm-rollback-001":     model.DomainDeployment,
+	"recreate-strategy-001": model.DomainDeployment,
 }
 
 var mock02Types = map[string]string{
-	"job-parallel-001":   "build",
-	"command-args-001":   "modify",
-	"native-sidecar-001": "build",
+	"job-parallel-001":      "build",
+	"command-args-001":      "modify",
+	"native-sidecar-001":    "build",
+	"helm-rollback-001":     "troubleshoot",
+	"recreate-strategy-001": "modify",
 }
 
 var mock02Difficulties = map[string]string{
-	"job-parallel-001":   "easy",
-	"command-args-001":   "easy",
-	"native-sidecar-001": "hard",
+	"job-parallel-001":      "easy",
+	"command-args-001":      "easy",
+	"native-sidecar-001":    "hard",
+	"helm-rollback-001":     "medium",
+	"recreate-strategy-001": "medium",
 }
 
 var mock02Points = map[string]int{
-	"job-parallel-001":   4,
-	"command-args-001":   5,
-	"native-sidecar-001": 7,
+	"job-parallel-001":      4,
+	"command-args-001":      5,
+	"native-sidecar-001":    7,
+	"helm-rollback-001":     7,
+	"recreate-strategy-001": 8,
 }
 
 // mock02InitialScores pins the score of the untouched environment.
 var mock02InitialScores = map[string]int{
-	"job-parallel-001":   0,
-	"command-args-001":   0,
-	"native-sidecar-001": 0,
+	"job-parallel-001":      0,
+	"command-args-001":      0,
+	"native-sidecar-001":    0,
+	"helm-rollback-001":     0,
+	"recreate-strategy-001": 1,
 }
 
 var mock02Capabilities = map[string][]string{
-	"job-parallel-001":   nil,
-	"command-args-001":   nil,
-	"native-sidecar-001": nil,
+	"job-parallel-001":      nil,
+	"command-args-001":      nil,
+	"native-sidecar-001":    nil,
+	"helm-rollback-001":     nil,
+	"recreate-strategy-001": nil,
 }
 
 // mock02Cases maps problem ID -> case ID -> expected score. The table pins the
@@ -92,13 +123,31 @@ var mock02Cases = map[string]map[string]int{
 		"wrong-file":                        6,
 		"alternative-sidecar-mount-at-data": 7,
 	},
+	"helm-rollback-001": {
+		"edit-live-only":      5,
+		"reinstall":           6,
+		"no-notes":            5,
+		"wrong-bad-key":       6,
+		"notes-only":          2,
+		"alternative-upgrade": 7,
+	},
+	"recreate-strategy-001": {
+		"rolling-strategy":         7,
+		"no-change-cause":          7,
+		"not-scaled":               5,
+		"still-v1":                 6,
+		"default-history":          7,
+		"alternative-echo-command": 8,
+	},
 }
 
 // mock02Order pins each package's criteria, in order.
 var mock02Order = map[string][]string{
-	"job-parallel-001":   {"job", "fan-out", "job-completed", "job-output"},
-	"command-args-001":   {"env-vars", "command-args", "ready", "greeting-line", "release-line"},
-	"native-sidecar-001": {"pod", "sidecar-declared", "shared-volume", "sidecar-running", "ready", "app-events", "shipped-lines"},
+	"job-parallel-001":      {"job", "fan-out", "job-completed", "job-output"},
+	"command-args-001":      {"env-vars", "command-args", "ready", "greeting-line", "release-line"},
+	"native-sidecar-001":    {"pod", "sidecar-declared", "shared-volume", "sidecar-running", "ready", "app-events", "shipped-lines"},
+	"helm-rollback-001":     {"release-restored", "release-values", "live-config", "ready", "output", "good-revision", "bad-key"},
+	"recreate-strategy-001": {"deployment", "strategy", "replicas", "new-version", "change-cause", "history-limit", "ready", "output"},
 }
 
 // mock02Phrases are pinned in each question: every graded literal and every
@@ -140,12 +189,51 @@ var mock02Phrases = map[string][]string{
 		"`shipped: `",
 		"worth 1 point",
 	},
+	"helm-rollback-001": {
+		"Helm release `ledger`",
+		"Deployment `ledger-web`",
+		"revision 1 worked",
+		"Do not uninstall the release",
+		"latest revision is 3 or higher",
+		"`mode: stable` and `keepalive: 1h`",
+		"`MODE=stable` and `KEEPALIVE=1h`",
+		"2 replicas",
+		"10 seconds (60-second limit)",
+		"`mode=stable keepalive=1h`",
+		"`notes.txt` in your workspace",
+		"`good_revision=<number>`",
+		"`bad_key=<name>`",
+		"Release objects are not checked",
+		"Each requirement is worth 1 point",
+	},
+	"recreate-strategy-001": {
+		"Deployment `pulse`",
+		"`APP_VERSION`",
+		"`Recreate` strategy",
+		"`rollingUpdate` block",
+		"`APP_VERSION=v2`",
+		"`kubernetes.io/change-cause: release v2 with Recreate`",
+		"3 replicas",
+		"`revisionHistoryLimit: 3`",
+		"10 seconds (60-second limit)",
+		"`version=v2`",
+		"Each requirement is worth 1 point",
+	},
 }
 
 // mock02UngradedClauses may appear in no question: a "do not change X"
 // sentence is written only when it is graded, and none of these packages
 // grades one.
 var mock02UngradedClauses = []string{"do not change", "must not change", "keep the", "leave the", "unchanged"}
+
+// mock02GradedClauses are the "do not X" sentences a question may carry
+// because a criterion grades them: problem ID -> clause -> the criterion that
+// grades it. Any "do not" sentence outside this table fails
+// TestMock02ContentQuestions, and an entry that is missing from its question
+// fails it too.
+var mock02GradedClauses = map[string]map[string]string{
+	"helm-rollback-001": {"Do not uninstall the release": "release-restored"},
+}
 
 func mock02Load(t *testing.T) []model.Problem {
 	t.Helper()
@@ -154,7 +242,7 @@ func mock02Load(t *testing.T) []model.Problem {
 
 // The tables describe exactly the packages in mock02IDs.
 func TestMock02ContentTables(t *testing.T) {
-	for _, table := range []int{len(mock02Domains), len(mock02Types), len(mock02Difficulties), len(mock02Points),
+	for _, table := range []int{len(mock02Competencies), len(mock02Domains), len(mock02Types), len(mock02Difficulties), len(mock02Points),
 		len(mock02InitialScores), len(mock02Capabilities), len(mock02Cases), len(mock02Order), len(mock02Phrases)} {
 		testutil.Equal(t, table, len(mock02IDs))
 	}
@@ -182,7 +270,7 @@ func TestMock02ContentProblems(t *testing.T) {
 			testutil.Equal(t, p.Domain, mock02Domains[p.ID])
 			testutil.Equal(t, p.Type, mock02Types[p.ID])
 			testutil.Equal(t, p.Difficulty, mock02Difficulties[p.ID])
-			testutil.Equal(t, p.Competencies, []string{"Design and build workloads with observable application behavior"})
+			testutil.Equal(t, p.Competencies, []string{mock02Competencies[p.ID]})
 			testutil.Equal(t, sumPoints([]model.Problem{p}), mock02Points[p.ID])
 			for _, c := range p.Criteria {
 				testutil.Equal(t, c.Points, 1)
@@ -315,6 +403,27 @@ func TestMock02ContentQuestions(t *testing.T) {
 			for _, clause := range mock02UngradedClauses {
 				if strings.Contains(strings.ToLower(q), clause) {
 					t.Errorf("question has the ungraded clause %q", clause)
+				}
+			}
+			// A "do not" sentence is allowed only when a criterion grades it.
+			crit := mock02Criteria(p)
+			for _, sentence := range regexp.MustCompile(`[^.]*\b[Dd]o not\b[^.]*\.`).FindAllString(q, -1) {
+				graded := false
+				for clause, id := range mock02GradedClauses[p.ID] {
+					if strings.Contains(sentence, clause) {
+						graded = true
+						if _, ok := crit[id]; !ok {
+							t.Errorf("graded clause %q names the missing criterion %s", clause, id)
+						}
+					}
+				}
+				if !graded {
+					t.Errorf("question has the ungraded sentence %q", strings.TrimSpace(sentence))
+				}
+			}
+			for clause := range mock02GradedClauses[p.ID] {
+				if !strings.Contains(q, clause) {
+					t.Errorf("question lacks the graded clause %q", clause)
 				}
 			}
 			testutil.Equal(t, strings.Contains(q, "${namespace}"), true)
@@ -711,21 +820,347 @@ func TestMock02NativeSidecarContracts(t *testing.T) {
 	}
 }
 
+// ----------------------------------------------------------- helm-rollback-001
+
+// mock02Release decodes the release record of a Helm release Secret: the
+// Secret data holds base64 of Helm's own base64 of the release JSON.
+func mock02Release(t *testing.T, secret map[string]any) map[string]any {
+	t.Helper()
+	outer, err := base64.StdEncoding.DecodeString(nestedString(t, secret, "data", "release"))
+	testutil.NoError(t, err)
+	inner, err := base64.StdEncoding.DecodeString(string(outer))
+	testutil.NoError(t, err)
+	var rel map[string]any
+	testutil.NoError(t, json.Unmarshal(inner, &rel))
+	return rel
+}
+
+// mock02Steps renders an action list for the helm-rollback-001 contracts:
+// apply and delete-owned actions through the real decoder (the applied
+// objects are returned by key), file and helm actions as declared text.
+func mock02Steps(t *testing.T, p model.Problem, actions []model.Action) ([]string, map[string]map[string]any) {
+	t.Helper()
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	var steps []string
+	objs := map[string]map[string]any{}
+	for _, a := range actions {
+		switch a.Kind {
+		case model.ActionApply, model.ActionDeleteOwned:
+			g := networkActions(t, p, f, string(a.Kind), []model.Action{a})
+			for _, key := range g.order {
+				steps = append(steps, "apply "+key)
+				objs[key] = g.objs[key]
+			}
+			for _, key := range g.deleted {
+				steps = append(steps, "delete "+key)
+			}
+		case model.ActionFile:
+			steps = append(steps, fmt.Sprintf("file %v <= %v", a.Args["path"], a.Args["source"]))
+		case model.ActionHelm:
+			steps = append(steps, fmt.Sprintf("helm %v %v %v values=%v", a.Args["operation"], a.Args["release"], a.Args["chart"], a.Args["values"]))
+		default:
+			t.Fatalf("unexpected action kind %s", a.Kind)
+		}
+	}
+	return steps, objs
+}
+
+func mock02Container0(t *testing.T, deploy map[string]any) map[string]any {
+	t.Helper()
+	return mock02Specs(t, deploy, "spec", "template", "spec")["containers"].([]any)[0].(map[string]any)
+}
+
+func TestMock02HelmRollbackContracts(t *testing.T) {
+	p := loadGroup(t, []string{"helm-rollback-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-helm-rollback-001-a jk-helm-rollback-001-b]")
+	testutil.Equal(t, len(p.Scope.ClusterResources), 0)
+
+	// The provided chart is the chart inside every release record.
+	chartTemplate := string(p.Files["setup/provided/chart/templates/deployment.yaml"])
+	chartValues := string(p.Files["setup/provided/chart/values.yaml"])
+	chartYAML := string(p.Files["setup/provided/chart/Chart.yaml"])
+	for _, want := range []string{"name: ledger-chart", "version: 0.1.0"} {
+		if !strings.Contains(chartYAML, want) {
+			t.Errorf("Chart.yaml lacks %q", want)
+		}
+	}
+	for _, want := range []string{"mode: stable", "keepalive: 1h", "image: " + mock02Image} {
+		if !strings.Contains(chartValues, want) {
+			t.Errorf("chart values.yaml lacks %q", want)
+		}
+	}
+
+	// checkRecord pins one release record: label and JSON agree, the chart is
+	// the provided one, apply_method is client-side (Helm 4's server-side
+	// apply conflicts with the field manager that created the objects), and
+	// there is no namespace (a record cannot carry the seed's namespace).
+	checkRecord := func(label string, secret map[string]any, version int, status, description string, config map[string]any) {
+		t.Helper()
+		testutil.Equal(t, nestedString(t, secret, "metadata", "namespace"), ns)
+		testutil.Equal(t, nestedString(t, secret, "type"), "helm.sh/release.v1")
+		testutil.Equal(t, nestedString(t, secret, "metadata", "name"), fmt.Sprintf("sh.helm.release.v1.ledger.v%d", version))
+		sameJSON(t, label+" labels", nestedMap(t, secret, "metadata", "labels"),
+			map[string]any{"name": "ledger", "owner": "helm", "status": status, "version": fmt.Sprint(version)})
+		rel := mock02Release(t, secret)
+		testutil.Equal(t, rel["name"], any("ledger"))
+		sameJSON(t, label+" version", rel["version"], version)
+		testutil.Equal(t, rel["apply_method"], any("csa"))
+		if _, ok := rel["namespace"]; ok {
+			t.Errorf("%s record carries a namespace", label)
+		}
+		info := rel["info"].(map[string]any)
+		testutil.Equal(t, info["status"], any(status))
+		testutil.Equal(t, info["description"], any(description))
+		if config == nil {
+			if _, ok := rel["config"]; ok {
+				t.Errorf("%s record has a config", label)
+			}
+		} else {
+			sameJSON(t, label+" config", rel["config"], config)
+		}
+		ch := rel["chart"].(map[string]any)
+		sameJSON(t, label+" chart", ch["metadata"], map[string]any{"name": "ledger-chart", "version": "0.1.0", "apiVersion": "v2", "type": "application"})
+		sameJSON(t, label+" chart values", ch["values"], map[string]any{"image": mock02Image, "keepalive": "1h", "mode": "stable"})
+		tpl := ch["templates"].([]any)
+		testutil.Equal(t, len(tpl), 1)
+		data, err := base64.StdEncoding.DecodeString(tpl[0].(map[string]any)["data"].(string))
+		testutil.NoError(t, err)
+		testutil.Equal(t, string(data), chartTemplate)
+		manifest := rel["manifest"].(string)
+		testutil.Equal(t, strings.Contains(manifest, "name: ledger-web"), true)
+		if config != nil && config["keepalive"] == "forever" {
+			testutil.Equal(t, strings.Contains(manifest, "value: \"forever\""), true)
+		} else {
+			testutil.Equal(t, strings.Contains(manifest, "value: \"1h\""), true)
+		}
+	}
+	liveDeployment := func(label string, d map[string]any, keepalive string) {
+		t.Helper()
+		testutil.Equal(t, nestedString(t, d, "metadata", "namespace"), ns)
+		sameJSON(t, label+" annotations", nestedMap(t, d, "metadata", "annotations"),
+			map[string]any{"meta.helm.sh/release-name": "ledger", "meta.helm.sh/release-namespace": ""})
+		sameJSON(t, label+" labels", nestedMap(t, d, "metadata", "labels"), map[string]any{"app.kubernetes.io/managed-by": "Helm"})
+		testutil.Equal(t, nestedString(t, d, "spec", "replicas"), "2")
+		c := mock02Container0(t, d)
+		testutil.Equal(t, c["name"], any("web"))
+		testutil.Equal(t, c["image"], any(mock02Image))
+		testutil.Equal(t, c["imagePullPolicy"], any("Never"))
+		sameJSON(t, label+" env", c["env"], mock02Env("MODE", "stable", "KEEPALIVE", keepalive))
+		sameJSON(t, label+" command", c["command"], []any{"sh", "-c", `printf "mode=%s keepalive=%s\n" "$MODE" "$KEEPALIVE"; exec sleep "$KEEPALIVE"`})
+	}
+
+	// Setup: revision 1 (defaults) superseded, revision 2 (keepalive forever)
+	// deployed, and the Deployment of revision 2 whose Pods crash.
+	steps, setup := mock02Steps(t, p, p.Setup)
+	testutil.Equal(t, steps, []string{"apply Secret/sh.helm.release.v1.ledger.v1", "apply Secret/sh.helm.release.v1.ledger.v2", "apply Deployment/ledger-web"})
+	checkRecord("setup v1", setup["Secret/sh.helm.release.v1.ledger.v1"], 1, "superseded", "Install complete", nil)
+	checkRecord("setup v2", setup["Secret/sh.helm.release.v1.ledger.v2"], 2, "deployed", "Upgrade complete", map[string]any{"keepalive": "forever"})
+	liveDeployment("setup", setup["Deployment/ledger-web"], "forever")
+
+	// Solution: what `helm rollback ledger 1` leaves behind (revision 2
+	// superseded, revision 3 deployed with revision 1's config) and the
+	// restored Deployment, then the notes.
+	steps, sol := mock02Steps(t, p, p.Solution)
+	testutil.Equal(t, steps, []string{"apply Secret/sh.helm.release.v1.ledger.v2", "apply Secret/sh.helm.release.v1.ledger.v3", "apply Deployment/ledger-web", "file notes.txt <= solution/notes.txt"})
+	checkRecord("solution v2", sol["Secret/sh.helm.release.v1.ledger.v2"], 2, "superseded", "Upgrade complete", map[string]any{"keepalive": "forever"})
+	checkRecord("solution v3", sol["Secret/sh.helm.release.v1.ledger.v3"], 3, "deployed", "Rollback to 1", nil)
+	liveDeployment("solution", sol["Deployment/ledger-web"], "1h")
+	testutil.Equal(t, string(p.Files["solution/notes.txt"]), "good_revision=1\nbad_key=keepalive\n")
+	testutil.Equal(t, string(p.Files["cases/notes-wrong-key.txt"]), "good_revision=1\nbad_key=mode\n")
+
+	// Criteria.
+	crit := mock02Criteria(p)
+	dep := model.ObjectRef{APIVersion: "apps/v1", Kind: "Deployment", Namespace: "${namespace}", Name: "ledger-web"}
+	for _, id := range []string{"release-restored", "release-values"} {
+		testutil.Equal(t, crit[id].Kind, model.CriterionHelm)
+		testutil.Equal(t, crit[id].Timeout, 60*time.Second)
+	}
+	sameJSON(t, "release-restored args", crit["release-restored"].Args, map[string]any{
+		"release": "ledger", "status": "deployed", "chart": map[string]any{"name": "ledger-chart", "version": "0.1.0"}, "min_revision": 3, "objects": false})
+	sameJSON(t, "release-values args", crit["release-values"].Args, map[string]any{
+		"release": "ledger", "all_values": true, "objects": false,
+		"values": []any{map[string]any{"path": "mode", "equals": "stable"}, map[string]any{"path": "keepalive", "equals": "1h"}}})
+	testutil.Equal(t, crit["live-config"].Kind, model.CriterionField)
+	testutil.Equal(t, crit["live-config"].Target, dep)
+	sameJSON(t, "live-config args", crit["live-config"].Args, map[string]any{"fields": []any{
+		map[string]any{"path": "spec.template.spec.containers[name=web].env[name=MODE].value", "equals": "stable"},
+		map[string]any{"path": "spec.template.spec.containers[name=web].env[name=KEEPALIVE].value", "equals": "1h"},
+	}})
+	testutil.Equal(t, crit["ready"].Kind, model.CriterionReady)
+	testutil.Equal(t, crit["ready"].Target, dep)
+	sameJSON(t, "ready args", crit["ready"].Args, map[string]any{"replicas": 2})
+	testutil.Equal(t, crit["ready"].Timeout, 60*time.Second)
+	testutil.Equal(t, crit["output"].Kind, model.CriterionLogs)
+	testutil.Equal(t, crit["output"].Target, dep)
+	sameJSON(t, "output args", crit["output"].Args, map[string]any{"container": "web", "pods": "all", "matches": []any{"(?m)^mode=stable keepalive=1h$"}, "wait": true})
+	testutil.Equal(t, crit["output"].DependsOn, []string{"ready"})
+	for id, line := range map[string]string{"good-revision": "^good_revision=1$", "bad-key": "^bad_key=keepalive$"} {
+		testutil.Equal(t, crit[id].Kind, model.CriterionFile)
+		sameJSON(t, id+" args", crit[id].Args, map[string]any{"path": "notes.txt", "format": "text", "matches": []any{line}})
+	}
+
+	// Cases: each differs from the solution in exactly its named mistake.
+	ok := []string{"apply Secret/sh.helm.release.v1.ledger.v2", "apply Secret/sh.helm.release.v1.ledger.v3", "apply Deployment/ledger-web"}
+	notes := "file notes.txt <= solution/notes.txt"
+	caseSteps := map[string][]string{
+		"edit-live-only":      {"apply Deployment/ledger-web", notes},
+		"no-notes":            ok,
+		"wrong-bad-key":       append(slices.Clone(ok), "file notes.txt <= cases/notes-wrong-key.txt"),
+		"notes-only":          {notes},
+		"alternative-upgrade": append(slices.Clone(ok), notes),
+		"reinstall": {"delete Deployment/ledger-web", "delete Secret/sh.helm.release.v1.ledger.v1", "delete Secret/sh.helm.release.v1.ledger.v2",
+			"helm install ledger chart values=[]", notes},
+	}
+	testutil.Equal(t, len(caseSteps), len(p.Cases))
+	for _, c := range p.Cases {
+		got, objs := mock02Steps(t, p, c.Actions)
+		testutil.Equal(t, got, caseSteps[c.ID])
+		// Every Deployment a case applies is the solution Deployment; every
+		// release record a case applies is the solution's, except that the
+		// alternative upgrade has its own.
+		if d, applied := objs["Deployment/ledger-web"]; applied {
+			sameJSON(t, c.ID+" Deployment", d, sol["Deployment/ledger-web"])
+		}
+		for _, v := range []string{"v2", "v3"} {
+			key := "Secret/sh.helm.release.v1.ledger." + v
+			if s, applied := objs[key]; applied && c.ID != "alternative-upgrade" {
+				sameJSON(t, c.ID+" "+v, s, sol[key])
+			}
+		}
+		if c.ID == "alternative-upgrade" {
+			checkRecord("alternative v2", objs["Secret/sh.helm.release.v1.ledger.v2"], 2, "superseded", "Upgrade complete", map[string]any{"keepalive": "forever"})
+			checkRecord("alternative v3", objs["Secret/sh.helm.release.v1.ledger.v3"], 3, "deployed", "Upgrade complete", map[string]any{"keepalive": "1h"})
+		}
+	}
+}
+
+// --------------------------------------------------------- recreate-strategy-001
+
+func TestMock02RecreateStrategyContracts(t *testing.T) {
+	p := loadGroup(t, []string{"recreate-strategy-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-recreate-strategy-001-a jk-recreate-strategy-001-b]")
+	testutil.Equal(t, len(p.Scope.ClusterResources), 0)
+	const (
+		printVersion = `printf "version=%s\n" "$APP_VERSION"; exec sleep 3600`
+		changeCause  = "release v2 with Recreate"
+	)
+
+	// Setup: a healthy v1 Deployment with an explicit rollingUpdate block.
+	setup := mock02Group(t, p, "setup", p.Setup)
+	testutil.Equal(t, setup.order, []string{"Deployment/pulse"})
+	old := setup.objs["Deployment/pulse"]
+	testutil.Equal(t, nestedString(t, old, "metadata", "namespace"), ns)
+	testutil.Equal(t, nestedString(t, old, "spec", "replicas"), "1")
+	sameJSON(t, "setup strategy", mock02Specs(t, old, "spec", "strategy"),
+		map[string]any{"type": "RollingUpdate", "rollingUpdate": map[string]any{"maxSurge": 1, "maxUnavailable": 0}})
+	if _, ok := mock02Specs(t, old, "metadata")["annotations"]; ok {
+		t.Error("the setup Deployment already has annotations")
+	}
+	if _, ok := mock02Specs(t, old, "spec")["revisionHistoryLimit"]; ok {
+		t.Error("the setup Deployment already has a revisionHistoryLimit")
+	}
+	oc := mock02DeployContainer(t, old)
+	testutil.Equal(t, oc["image"], any(mock02Image))
+	testutil.Equal(t, oc["imagePullPolicy"], any("Never"))
+	sameJSON(t, "setup env", oc["env"], mock02Env("APP_VERSION", "v1"))
+	sameJSON(t, "setup command", oc["command"], []any{"sh", "-c", printVersion})
+
+	// Solution: the whole Deployment is replaced (delete-owned, then apply),
+	// because a Create-owned rollingUpdate block cannot be removed by apply.
+	solution := mock02Group(t, p, "solution", p.Solution)
+	testutil.Equal(t, solution.order, []string{"Deployment/pulse"})
+	testutil.Equal(t, solution.deleted, []string{"Deployment/pulse"})
+	deploy := solution.objs["Deployment/pulse"]
+	testutil.Equal(t, nestedString(t, deploy, "metadata", "namespace"), ns)
+	sameJSON(t, "solution annotations", mock02Specs(t, deploy, "metadata")["annotations"], map[string]any{"kubernetes.io/change-cause": changeCause})
+	sameJSON(t, "solution strategy", mock02Specs(t, deploy, "spec", "strategy"), map[string]any{"type": "Recreate"})
+	testutil.Equal(t, nestedString(t, deploy, "spec", "replicas"), "3")
+	testutil.Equal(t, nestedString(t, deploy, "spec", "revisionHistoryLimit"), "3")
+	sameJSON(t, "selector", mock02Specs(t, deploy, "spec", "selector"), mock02Specs(t, old, "spec", "selector"))
+	sc := mock02DeployContainer(t, deploy)
+	testutil.Equal(t, sc["image"], any(mock02Image))
+	sameJSON(t, "solution env", sc["env"], mock02Env("APP_VERSION", "v2"))
+	sameJSON(t, "solution command", sc["command"], []any{"sh", "-c", printVersion})
+
+	crit := mock02Criteria(p)
+	ref := model.ObjectRef{APIVersion: "apps/v1", Kind: "Deployment", Namespace: "${namespace}", Name: "pulse"}
+	for _, id := range mock02Order["recreate-strategy-001"] {
+		testutil.Equal(t, crit[id].Target, ref)
+	}
+	testutil.Equal(t, crit["deployment"].Kind, model.CriterionResource)
+	fields := map[string]map[string]any{
+		"strategy":      {"path": "spec.strategy.type", "equals": "Recreate"},
+		"replicas":      {"path": "spec.replicas", "equals": 3},
+		"new-version":   {"path": "spec.template.spec.containers[name=app].env[name=APP_VERSION].value", "equals": "v2"},
+		"change-cause":  {"path": "metadata.annotations['kubernetes.io/change-cause']", "equals": changeCause},
+		"history-limit": {"path": "spec.revisionHistoryLimit", "equals": 3},
+	}
+	for id, field := range fields {
+		testutil.Equal(t, crit[id].Kind, model.CriterionField)
+		sameJSON(t, id+" args", crit[id].Args, map[string]any{"fields": []any{field}})
+		testutil.Equal(t, crit[id].DependsOn, []string{"deployment"})
+	}
+	testutil.Equal(t, crit["ready"].Kind, model.CriterionReady)
+	sameJSON(t, "ready args", crit["ready"].Args, map[string]any{"replicas": 3})
+	testutil.Equal(t, crit["ready"].DependsOn, []string{"deployment"})
+	testutil.Equal(t, crit["ready"].Timeout, 60*time.Second)
+	testutil.Equal(t, crit["output"].Kind, model.CriterionLogs)
+	sameJSON(t, "output args", crit["output"].Args, map[string]any{"container": "app", "pods": "all", "matches": []any{"(?m)^version=v2$"}, "wait": true})
+	testutil.Equal(t, crit["output"].DependsOn, []string{"ready"})
+
+	// Cases: the solution Deployment with exactly one mistake, each replacing
+	// the whole Deployment like the solution does.
+	mutations := map[string]func(map[string]any){
+		"rolling-strategy": func(o map[string]any) { delete(mock02Specs(t, o, "spec"), "strategy") },
+		"no-change-cause":  func(o map[string]any) { delete(mock02Specs(t, o, "metadata"), "annotations") },
+		"not-scaled":       func(o map[string]any) { mock02Specs(t, o, "spec")["replicas"] = 1 },
+		"still-v1":         func(o map[string]any) { mock02DeployContainer(t, o)["env"] = mock02Env("APP_VERSION", "v1") },
+		"default-history":  func(o map[string]any) { delete(mock02Specs(t, o, "spec"), "revisionHistoryLimit") },
+		"alternative-echo-command": func(o map[string]any) {
+			mock02DeployContainer(t, o)["command"] = []any{"sh", "-c", `echo "version=$APP_VERSION"; exec sleep 3600`}
+		},
+	}
+	testutil.Equal(t, len(mutations), len(p.Cases))
+	for id, mutate := range mutations {
+		got, del := mock02Case(t, p, id, "Deployment/pulse")
+		testutil.Equal(t, del, []string{"Deployment/pulse"})
+		want := mock02Clone(t, deploy)
+		mutate(want)
+		sameJSON(t, id, got, want)
+	}
+}
+
 // ------------------------------------------------------------------ coverage
 
-// TestMock02ContentCoverage pins the design-build-2 group of
-// curriculum/coverage.yaml and the global totals after this task.
+// TestMock02ContentCoverage pins the design-build-2 and deployment-2 groups
+// of curriculum/coverage.yaml.
 func TestMock02ContentCoverage(t *testing.T) {
-	found := 0
+	want := map[string]struct {
+		domain   string
+		points   int
+		problems []string
+	}{
+		"design-build-2": {model.DomainDesignBuild, 16, mock02DesignBuildIDs},
+		"deployment-2":   {model.DomainDeployment, 15, mock02DeploymentIDs},
+	}
+	found := map[string]int{}
 	for _, g := range readCoverageGroups(t) {
-		if g.ID != "design-build-2" {
+		w, ok := want[g.ID]
+		if !ok {
 			continue
 		}
-		found++
-		testutil.Equal(t, g.Domain, model.DomainDesignBuild)
-		testutil.Equal(t, g.Count, 3)
-		testutil.Equal(t, g.Points, 16)
-		testutil.Equal(t, g.Problems, mock02DesignBuildIDs)
+		found[g.ID]++
+		testutil.Equal(t, g.Domain, w.domain)
+		testutil.Equal(t, g.Count, len(w.problems))
+		testutil.Equal(t, g.Points, w.points)
+		testutil.Equal(t, g.Problems, w.problems)
 	}
-	testutil.Equal(t, found, 1)
+	testutil.Equal(t, found, map[string]int{"design-build-2": 1, "deployment-2": 1})
 }

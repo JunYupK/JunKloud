@@ -1,0 +1,74 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "ledger-web",
+    "namespace": "${namespace}",
+    "annotations": {
+      "meta.helm.sh/release-name": "ledger",
+      "meta.helm.sh/release-namespace": ""
+    },
+    "labels": {
+      "app.kubernetes.io/managed-by": "Helm"
+    }
+  },
+  "spec": {
+    "replicas": 2,
+    "selector": {
+      "matchLabels": {
+        "app": "ledger"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "ledger"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "web",
+            "image": "docker.io/library/busybox:1.37.0",
+            "imagePullPolicy": "Never",
+            "command": [
+              "sh",
+              "-c",
+              "printf \"mode=%s keepalive=%s\\n\" \"$MODE\" \"$KEEPALIVE\"; exec sleep \"$KEEPALIVE\""
+            ],
+            "env": [
+              {
+                "name": "MODE",
+                "value": "stable"
+              },
+              {
+                "name": "KEEPALIVE",
+                "value": "forever"
+              }
+            ],
+            "readinessProbe": {
+              "exec": {
+                "command": [
+                  "sh",
+                  "-c",
+                  "true"
+                ]
+              },
+              "periodSeconds": 1
+            },
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "8Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "32Mi"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

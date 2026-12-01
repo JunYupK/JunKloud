@@ -37,6 +37,16 @@
       ]
     },
     {
+      "id": "deployment-2",
+      "domain": "deployment",
+      "count": 2,
+      "points": 15,
+      "problems": [
+        "helm-rollback-001",
+        "recreate-strategy-001"
+      ]
+    },
+    {
       "id": "observability",
       "domain": "observability",
       "count": 3,

@@ -1,0 +1,70 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "pulse",
+    "namespace": "${namespace}",
+    "annotations": {
+      "kubernetes.io/change-cause": "release v2 with Recreate"
+    }
+  },
+  "spec": {
+    "replicas": 3,
+    "selector": {
+      "matchLabels": {
+        "app": "pulse"
+      }
+    },
+    "strategy": {
+      "type": "Recreate"
+    },
+    "revisionHistoryLimit": 3,
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "pulse"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "app",
+            "image": "docker.io/library/busybox:1.37.0",
+            "imagePullPolicy": "Never",
+            "command": [
+              "sh",
+              "-c",
+              "printf \"version=%s\\n\" \"$APP_VERSION\"; exec sleep 3600"
+            ],
+            "env": [
+              {
+                "name": "APP_VERSION",
+                "value": "v1"
+              }
+            ],
+            "readinessProbe": {
+              "exec": {
+                "command": [
+                  "sh",
+                  "-c",
+                  "true"
+                ]
+              },
+              "periodSeconds": 1
+            },
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "8Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "32Mi"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
