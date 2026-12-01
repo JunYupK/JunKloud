@@ -235,7 +235,7 @@ var mock02Cases = map[string]map[string]int{
 	},
 	"pod-log-rbac-001": {
 		"logs-added-only":         5,
-		"subresource-wildcard":    7,
+		"exec-added":              7,
 		"cluster-binding-kept":    6,
 		"bound-to-default":        5,
 		"all-resources":           6,
@@ -2235,7 +2235,7 @@ func TestMock02FsGroupContracts(t *testing.T) {
 // the Roles, ClusterRoles and bindings of an object set (key Kind/name), the
 // way the RBAC authorizer does for the rules the package uses: a RoleBinding
 // grants within its namespace, a ClusterRoleBinding everywhere; a rule
-// matches a resource by name, by "*" or, for a subresource, by "pods/*".
+// matches a resource by name, by "*" or, for a subresource, by "*/<subresource>" (the RBAC authorizer has no "pods/*" form).
 func mock02RBACAllowed(state map[string]map[string]any, saNS, sa, namespace, verb, resource, subresource string) bool {
 	full := resource
 	if subresource != "" {
@@ -2269,7 +2269,7 @@ func mock02RBACAllowed(state map[string]map[string]any, saNS, sa, namespace, ver
 			resources, _ := rule["resources"].([]any)
 			for _, rs := range resources {
 				r := rs.(string)
-				if r == "*" || r == full || (strings.HasSuffix(r, "/*") && strings.HasPrefix(full, strings.TrimSuffix(r, "*"))) {
+				if r == "*" || r == full || (subresource != "" && r == "*/"+subresource) {
 					return true
 				}
 			}
@@ -2446,7 +2446,7 @@ func TestMock02PodLogRBACContracts(t *testing.T) {
 	// Cases: each differs from the solution in the named way only.
 	wantRules := map[string][]any{
 		"logs-added-only":      {rule("", []any{"pods"}, "get", "list", "watch", "delete"), rule("", []any{"pods/log"}, "get")},
-		"subresource-wildcard": {rule("", []any{"pods", "pods/*"}, "get")},
+		"exec-added":           {rule("", []any{"pods"}, "get"), rule("", []any{"pods/log", "pods/exec"}, "get")},
 		"cluster-binding-kept": {rule("", []any{"pods"}, "get"), rule("", []any{"pods/log"}, "get")},
 		"bound-to-default":     {rule("", []any{"pods"}, "get"), rule("", []any{"pods/log"}, "get")},
 		"all-resources":        {rule("", []any{"*"}, "get")},

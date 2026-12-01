@@ -141,7 +141,7 @@
       "id": "no-exec",
       "kind": "authorization",
       "points": 1,
-      "feedback": "log-viewer는 pods/exec를 create하거나 get할 수 없어야 합니다. resources에 \"pods/*\"나 \"*\"를 쓰면 pods/exec까지 허용되므로 pods와 pods/log만 이름으로 적으세요.",
+      "feedback": "log-viewer는 pods/exec를 create하거나 get할 수 없어야 합니다. resources에 \"*\"를 쓰거나 pods/exec를 적으면 exec까지 허용되므로 pods와 pods/log만 이름으로 적으세요.",
       "target": {
         "api_version": "v1",
         "kind": "ServiceAccount",
@@ -341,7 +341,7 @@
       "expected_score": 5
     },
     {
-      "id": "subresource-wildcard",
+      "id": "exec-added",
       "actions": [
         {
           "kind": "delete-owned",
@@ -364,7 +364,7 @@
         {
           "kind": "apply",
           "args": {
-            "path": "cases/subresource-wildcard.yaml"
+            "path": "cases/exec-added.yaml"
           }
         }
       ],

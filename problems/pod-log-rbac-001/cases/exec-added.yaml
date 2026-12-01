@@ -11,8 +11,19 @@
         ""
       ],
       "resources": [
-        "pods",
-        "pods/*"
+        "pods"
+      ],
+      "verbs": [
+        "get"
+      ]
+    },
+    {
+      "apiGroups": [
+        ""
+      ],
+      "resources": [
+        "pods/log",
+        "pods/exec"
       ],
       "verbs": [
         "get"

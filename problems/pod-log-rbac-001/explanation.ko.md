@@ -1,5 +1,5 @@
 ## 개념
-`kubectl logs`는 리소스 `pods`가 아니라 **하위 리소스 `pods/log`**의 `get` 권한을 씁니다. 마찬가지로 `kubectl exec`는 `pods/exec`의 `create`(와 `get`)가 필요합니다. RBAC에서 `pods`를 허용해도 `pods/log`는 따로 적어야 허용됩니다. 반대로 `pods/*`나 `*`는 `pods/exec`까지 허용하므로 최소 권한 문제에서는 피합니다.
+`kubectl logs`는 리소스 `pods`가 아니라 **하위 리소스 `pods/log`**의 `get` 권한을 씁니다. 마찬가지로 `kubectl exec`는 `pods/exec`의 `create`(와 `get`)가 필요합니다. RBAC에서 `pods`를 허용해도 `pods/log`는 따로 적어야 허용됩니다. 반대로 `*`는 `pods/exec`를 포함한 모든 하위 리소스까지 허용하므로 최소 권한 문제에서는 피합니다.
 
 권한은 두 곳에서 올 수 있습니다.
 - RoleBinding이 Role(또는 ClusterRole)을 한 네임스페이스에만 연결합니다.
@@ -26,7 +26,7 @@ rules:
 ## 채점과 대표 오답
 - `get-pods`, `get-logs`: 두 권한이 모두 있어야 합니다. `pods/log`를 빼면 `kubectl logs`가 `Forbidden`입니다.
 - `no-list-watch`, `no-delete`: 처음 Role의 list/watch/delete와 ClusterRole의 list를 없애야 합니다. `pods/log`만 추가하고 나머지를 두면(`logs-added-only`) 이 항목들과 `one-namespace`를 잃습니다.
-- `no-exec`: `pods/*`(`subresource-wildcard`)나 `*`(`all-resources`)를 쓰면 `pods/exec`가 열립니다.
+- `no-exec`: `pods/exec`를 함께 적거나(`exec-added`) `*`(`all-resources`)를 쓰면 `pods/exec`가 열립니다.
 - `one-namespace`: ClusterRoleBinding이 남아 있으면(`cluster-binding-kept`) kube-system과 모든 네임스페이스에서도 Pod를 읽을 수 있어 실패합니다.
 - `nothing-else`: `*` 규칙은 secrets 등 다른 리소스까지 열어 줍니다.
 - `default-sa`: RoleBinding의 subject를 `default`로 잘못 바꾸면(`bound-to-default`) log-viewer는 권한을 잃고 default가 권한을 얻습니다.
