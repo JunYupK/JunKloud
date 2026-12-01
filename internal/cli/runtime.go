@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/JunYupK/JunKloud/internal/author"
 	"github.com/JunYupK/JunKloud/internal/environment"
@@ -82,7 +83,8 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		if err != nil {
 			return fail(2, "CKAD_HOST_COMPAT 값을 확인하세요 (cgroupv1,no-ipv6).")
 		}
-		m := environment.New(state, st, environment.WithHostCompat(hostCompat))
+		envProgress, validationProgress := progressSinks(c.ErrOrStderr(), time.Now)
+		m := environment.New(state, st, environment.WithHostCompat(hostCompat), environment.WithProgress(envProgress))
 		d.Environment = m
 		if c.Name() == "validate" {
 			// Refuse active learning before even preparing the platform. This
@@ -101,7 +103,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 				return publicError(err)
 			}
 		}
-		cfg := author.GraderConfig{StateDir: state}
+		cfg := author.GraderConfig{StateDir: state, Progress: validationProgress}
 		if c.Name() == "grade" || c.Name() == "reset" || (c.Name() == "build" && c.Parent().Name() == "image") {
 			// Grade must record unavailable/stale environments as ERROR runs. Use
 			// the local recorded identity to compose clients without an API call;

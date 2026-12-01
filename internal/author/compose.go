@@ -188,6 +188,9 @@ type GraderConfig struct {
 	// commands and the version detection behind the environment hash. Nil
 	// means grader.NewToolRunner().
 	Tools grader.ToolRunner
+	// Progress receives validation progress events (see Config.Progress).
+	// It is not part of any hash.
+	Progress func(ProgressEvent)
 }
 
 func (c GraderConfig) tools() grader.ToolRunner {
@@ -367,9 +370,9 @@ func NewRuntime(ctx context.Context, m *environment.Manager, st *store.Store, id
 		Identity: id, Env: m, Janitor: j, Engine: g.Engine, Store: st,
 		Actions:  NewActionExecutorWithTools(m, m, toolConfig, cfg.ProvidedImages()...),
 		LockPath: LockPath(cfg.StateDir), GraderVersion: grader.GraderVersion, EnvironmentHash: envHash,
-		ProvidedImages: cfg.validationImageReferences(),
-		Prepare:        func(ctx context.Context) error { return PrepareEnvironment(ctx, m, id, cfg.Images) },
-		ScratchDir:     filepath.Join(cfg.StateDir, "validate"),
+		ProvidedImages: cfg.validationImageReferences(), Progress: cfg.Progress,
+		Prepare:    func(ctx context.Context) error { return PrepareEnvironment(ctx, m, id, cfg.Images) },
+		ScratchDir: filepath.Join(cfg.StateDir, "validate"),
 	})
 	if err != nil {
 		g.Close()

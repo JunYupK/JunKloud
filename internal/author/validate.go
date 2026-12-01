@@ -123,6 +123,9 @@ type Config struct {
 	// must all be in it, because nodes never pull and no verdict may depend
 	// on a registry. Fail-closed: an empty list provides nothing.
 	ProvidedImages []string
+	// Progress, if set, receives a start and an end event for every stage of
+	// every seed. It is never given a case ID.
+	Progress func(ProgressEvent)
 	// Prepare, if set, runs once per Validate while the lock is held and no
 	// session is active, before the first step: EnsurePlatform and image
 	// preloading (PrepareEnvironment), which need the lock too.
@@ -273,7 +276,7 @@ func (v *Validator) Validate(ctx context.Context, p model.Problem, seeds []uint6
 			}
 		}
 		for i, f := range frozen {
-			run := &seedRun{v: v, p: p, f: f, rec: &record, problems: &problems, first: i == 0}
+			run := &seedRun{v: v, p: p, f: f, rec: &record, problems: &problems, first: i == 0, seedIndex: i + 1, seedCount: len(frozen)}
 			if err := run.execute(ctx); err != nil {
 				return record, err
 			}
@@ -373,6 +376,8 @@ type seedRun struct {
 	problems *[]string
 	first    bool
 
+	seedIndex, seedCount int // 1-based position among the frozen seeds, for progress
+
 	owner environment.Owner
 	clean bool // nothing of ours is in the cluster
 }
@@ -400,6 +405,10 @@ type stageSpec struct {
 	actions    []model.Action
 	what       string
 	check      func(label string, ev model.Evaluation)
+
+	// progress identity: the kind and the 1-based position among its kind.
+	kind         StageKind
+	index, count int
 }
 
 func (s *seedRun) execute(ctx context.Context) (err error) {
@@ -431,17 +440,25 @@ func (s *seedRun) execute(ctx context.Context) (err error) {
 	s.owner.Namespace = s.f.Namespace
 	s.owner.Scope = s.f.Definition.Scope
 	stages := []stageSpec{
-		{"initial", KeyInitial, nil, "", s.checkInitial},
-		{"solved", KeySolved, s.p.Solution, "solution", s.checkSolved},
+		{label: "initial", key: KeyInitial, what: "", check: s.checkInitial, kind: StageInitial, index: 1, count: 1},
+		{label: "solved", key: KeySolved, actions: s.p.Solution, what: "solution", check: s.checkSolved, kind: StageSolved, index: 1, count: 1},
 	}
+	var perKind = map[StageKind]int{}
 	for _, c := range s.p.Cases {
+		perKind[caseKind(c.ID)]++
+	}
+	seen := map[StageKind]int{}
+	for _, c := range s.p.Cases {
+		kind := caseKind(c.ID)
+		seen[kind]++
 		stages = append(stages, stageSpec{
 			label: fmt.Sprintf("case %q", c.ID), key: CaseKey(c.ID), actions: c.Actions,
 			what:  fmt.Sprintf("case %q actions", c.ID),
 			check: func(label string, ev model.Evaluation) { s.compare(label, ev, c.Expected, c.ExpectedScore) },
+			kind:  kind, index: seen[kind], count: perKind[kind],
 		})
 	}
-	stages = append(stages, stageSpec{"reset (initial state again after the other runs)", KeyReset, nil, "", s.checkInitial})
+	stages = append(stages, stageSpec{label: "reset (initial state again after the other runs)", key: KeyReset, check: s.checkInitial, kind: StageReset, index: 1, count: 1})
 
 	for _, st := range stages {
 		if err := s.stage(ctx, st); err != nil {
@@ -455,6 +472,27 @@ func (s *seedRun) execute(ctx context.Context) (err error) {
 // (a bad manifest, an out-of-scope object) ends the stage as a finding; an
 // infrastructure error aborts the validation.
 func (s *seedRun) stage(ctx context.Context, st stageSpec) error {
+	s.emit(st, false, false)
+	findings := len(*s.problems)
+	if err := s.runStage(ctx, st); err != nil {
+		return err // an infrastructure error aborts: no end event
+	}
+	s.emit(st, true, len(*s.problems) == findings)
+	return nil
+}
+
+// emit reports a stage start or end; a nil Progress is a no-op.
+func (s *seedRun) emit(st stageSpec, done, matched bool) {
+	if s.v.cfg.Progress == nil {
+		return
+	}
+	s.v.cfg.Progress(ProgressEvent{
+		ProblemID: s.p.ID, Seed: s.seedIndex, Seeds: s.seedCount,
+		Kind: st.kind, Index: st.index, Count: st.count, Done: done, Matched: matched,
+	})
+}
+
+func (s *seedRun) runStage(ctx context.Context, st stageSpec) error {
 	label := st.label
 	if err := s.reset(ctx); err != nil {
 		return err

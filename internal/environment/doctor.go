@@ -111,6 +111,7 @@ func (m *Manager) Doctor(ctx context.Context, id model.Identity) (DoctorReport, 
 		p.cleanup(cctx, p.run)
 	}()
 
+	m.progress("기능 점검 시작")
 	serverErr := p.startServer(ctx, "probe-web-"+p.run)
 	probes := map[string]func(context.Context) error{
 		CapabilityDNS:           func(ctx context.Context) error { return needServer(serverErr, p.checkDNS, ctx) },
@@ -124,7 +125,14 @@ func (m *Manager) Doctor(ctx context.Context, id model.Identity) (DoctorReport, 
 	results := make([]error, len(Capabilities))
 	var wg sync.WaitGroup
 	for i, name := range Capabilities {
-		wg.Go(func() { results[i] = probes[name](ctx) })
+		wg.Go(func() {
+			results[i] = probes[name](ctx)
+			status := StatusPass
+			if results[i] != nil {
+				status = StatusFail
+			}
+			m.progress("점검 결과: " + name + " " + status)
+		})
 	}
 	wg.Wait()
 	for i, name := range Capabilities {

@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -117,6 +118,9 @@ type Manager struct {
 	hostCompat HostCompat
 	nodeImage  string
 	now        func() time.Time
+
+	onProgress ProgressFunc
+	progressMu sync.Mutex
 }
 
 // New returns a Manager for stateDir. Its files live in

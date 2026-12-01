@@ -114,6 +114,7 @@ func (m *Manager) kindCreate(ctx context.Context, envID string) error {
 	if err := writeFileAtomic(cfgPath, kindConfig(envID, m.hostCompat)); err != nil {
 		return err
 	}
+	m.progress("클러스터 생성 중 (처음에는 노드 이미지를 내려받습니다)")
 	ctx, cancel := context.WithTimeout(ctx, createTimeout)
 	defer cancel()
 	_, err := m.runner.Run(ctx, "kind", []string{

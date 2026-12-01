@@ -222,6 +222,7 @@ func (m *Manager) preload(ctx context.Context, cluster, arch string, img PinnedI
 	if err := img.validate(); err != nil {
 		return err
 	}
+	m.progress("이미지 준비: " + img.Name)
 	if !archPattern.MatchString(arch) {
 		return fmt.Errorf("environment: invalid node architecture %q", arch)
 	}
@@ -368,16 +369,7 @@ func (m *Manager) EnsurePlatform(ctx context.Context, id model.Identity) error {
 	if err != nil {
 		return err
 	}
-	for _, img := range []PinnedImage{ProbeImage, MetricsServerImage} {
-		if err := m.preload(ctx, id.ClusterName, arch, img, true); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	for _, img := range []PinnedImage{CloudProviderKindImage, EnvoyProxyImage} {
-		if err := m.preload(ctx, id.ClusterName, arch, img, false); err != nil {
-			errs = append(errs, err)
-		}
-	}
+	errs = append(errs, m.preloadPlatformImages(ctx, id.ClusterName, arch)...)
 	if err := approveKubeletServing(ctx, cl, id.ID); err != nil {
 		errs = append(errs, err)
 	}
@@ -388,10 +380,12 @@ func (m *Manager) EnsurePlatform(ctx context.Context, id model.Identity) error {
 	if err := record(model.OwnedResource{Ref: model.ObjectRef{APIVersion: "v1", Kind: "Namespace", Name: PlatformNamespace}, UID: string(ns.UID), OwnerID: platformProblemID}); err != nil {
 		return err
 	}
+	m.progress("metrics-server 준비")
 	if err := m.installMetricsServer(ctx, cl, id.ID, record); err != nil {
 		errs = append(errs, err)
 	}
 	// A container that started but is not ready yet is still recorded.
+	m.progress("cloud-provider-kind 준비")
 	cid, err := m.ensureCloudProvider(ctx, cl, id)
 	if err != nil {
 		errs = append(errs, err)
@@ -408,6 +402,24 @@ func (m *Manager) EnsurePlatform(ctx context.Context, id model.Identity) error {
 	op.Phase = PhaseDone
 	op.Planned = inv
 	return m.store.PutOperation(ctx, op)
+}
+
+// preloadPlatformImages preloads the node images (probe image,
+// metrics-server) and pulls the host images (cloud-provider-kind, its Envoy
+// proxy), in that order, and returns every failure.
+func (m *Manager) preloadPlatformImages(ctx context.Context, cluster, arch string) []error {
+	var errs []error
+	for _, img := range []PinnedImage{ProbeImage, MetricsServerImage} {
+		if err := m.preload(ctx, cluster, arch, img, true); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	for _, img := range []PinnedImage{CloudProviderKindImage, EnvoyProxyImage} {
+		if err := m.preload(ctx, cluster, arch, img, false); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
 }
 
 // platformInventory returns the recorded platform inventory, or an empty one.

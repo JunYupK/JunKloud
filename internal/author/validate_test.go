@@ -40,6 +40,7 @@ type harness struct {
 	v        *author.Validator
 	prepare  func(context.Context) error
 	provided []string
+	progress func(author.ProgressEvent)
 }
 
 func newHarness(t *testing.T) *harness {
@@ -63,7 +64,7 @@ func (h *harness) build() *author.Validator {
 	v, err := author.NewValidator(author.Config{
 		Identity: h.id, Env: h.cluster, Janitor: h.cluster, Engine: h.cluster, Store: h.store,
 		LockPath: h.lockPath, GraderVersion: grader.GraderVersion, EnvironmentHash: h.envHash,
-		ProvidedImages: h.provided,
+		ProvidedImages: h.provided, Progress: h.progress,
 		Prepare: func(c context.Context) error {
 			h.prepared++
 			if h.prepare != nil {
