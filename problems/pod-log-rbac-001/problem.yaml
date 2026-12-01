@@ -1,0 +1,551 @@
+{
+  "schema_version": 1,
+  "id": "pod-log-rbac-001",
+  "version": "1.0.0",
+  "title": "Narrow a ServiceAccount to reading Pod logs in one namespace",
+  "domain": "environment-security",
+  "difficulty": "hard",
+  "type": "modify",
+  "tags": [
+    "environment-security",
+    "rbac",
+    "serviceaccount"
+  ],
+  "competencies": [
+    "authentication and authorization",
+    "ServiceAccount"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-pod-log-rbac-001-a",
+      "jk-pod-log-rbac-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "100m",
+    "memory": "64Mi"
+  },
+  "scope": {
+    "cluster_resources": [
+      {
+        "api_version": "rbac.authorization.k8s.io/v1",
+        "kind": "ClusterRole",
+        "name": "jk-pod-lister"
+      },
+      {
+        "api_version": "rbac.authorization.k8s.io/v1",
+        "kind": "ClusterRoleBinding",
+        "name": "jk-pod-lister"
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "get-pods",
+      "kind": "authorization",
+      "points": 1,
+      "feedback": "log-viewer는 네임스페이스에서 Pod를 get할 수 있어야 합니다. Role의 apiGroups [\"\"], resources pods, verbs get과 RoleBinding의 subjects를 확인하세요. kubectl auth can-i get pods --as=system:serviceaccount:<네임스페이스>:log-viewer -n <네임스페이스> 로 직접 확인할 수 있습니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "ServiceAccount",
+        "namespace": "${namespace}",
+        "name": "log-viewer"
+      },
+      "args": {
+        "checks": [
+          {
+            "verb": "get",
+            "resource": "pods",
+            "allowed": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "get-logs",
+      "kind": "authorization",
+      "points": 1,
+      "feedback": "log-viewer는 pods/log를 get할 수 있어야 합니다. kubectl logs는 pods가 아니라 하위 리소스 pods/log의 get 권한을 씁니다. Role의 resources에 \"pods/log\"를 따로 적어야 합니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "ServiceAccount",
+        "namespace": "${namespace}",
+        "name": "log-viewer"
+      },
+      "args": {
+        "checks": [
+          {
+            "verb": "get",
+            "resource": "pods",
+            "subresource": "log",
+            "allowed": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-list-watch",
+      "kind": "authorization",
+      "points": 1,
+      "feedback": "log-viewer는 Pod를 list하거나 watch할 수 없어야 합니다. 처음 Role과 ClusterRole이 list와 watch를 허용하고 있습니다. 필요한 verb만 남기세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "ServiceAccount",
+        "namespace": "${namespace}",
+        "name": "log-viewer"
+      },
+      "args": {
+        "checks": [
+          {
+            "verb": "list",
+            "resource": "pods",
+            "allowed": false
+          },
+          {
+            "verb": "watch",
+            "resource": "pods",
+            "allowed": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-delete",
+      "kind": "authorization",
+      "points": 1,
+      "feedback": "log-viewer는 Pod를 delete하거나 deletecollection할 수 없어야 합니다. Role에서 delete verb를 지우세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "ServiceAccount",
+        "namespace": "${namespace}",
+        "name": "log-viewer"
+      },
+      "args": {
+        "checks": [
+          {
+            "verb": "delete",
+            "resource": "pods",
+            "allowed": false
+          },
+          {
+            "verb": "deletecollection",
+            "resource": "pods",
+            "allowed": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-exec",
+      "kind": "authorization",
+      "points": 1,
+      "feedback": "log-viewer는 pods/exec를 create하거나 get할 수 없어야 합니다. resources에 \"pods/*\"나 \"*\"를 쓰면 pods/exec까지 허용되므로 pods와 pods/log만 이름으로 적으세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "ServiceAccount",
+        "namespace": "${namespace}",
+        "name": "log-viewer"
+      },
+      "args": {
+        "checks": [
+          {
+            "verb": "create",
+            "resource": "pods",
+            "subresource": "exec",
+            "allowed": false
+          },
+          {
+            "verb": "get",
+            "resource": "pods",
+            "subresource": "exec",
+            "allowed": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "one-namespace",
+      "kind": "authorization",
+      "points": 1,
+      "feedback": "log-viewer의 권한은 이 네임스페이스에만 있어야 합니다. kube-system의 pods와 pods/log를 get할 수 없고 모든 네임스페이스에 걸친 pods get도 안 됩니다. 처음 ClusterRoleBinding jk-pod-lister가 모든 네임스페이스의 Pod를 get/list하게 하고 있습니다. kubectl get clusterrolebinding -o wide 로 log-viewer가 들어간 바인딩을 찾으세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "ServiceAccount",
+        "namespace": "${namespace}",
+        "name": "log-viewer"
+      },
+      "args": {
+        "checks": [
+          {
+            "verb": "get",
+            "resource": "pods",
+            "namespace": "kube-system",
+            "allowed": false
+          },
+          {
+            "verb": "get",
+            "resource": "pods",
+            "subresource": "log",
+            "namespace": "kube-system",
+            "allowed": false
+          },
+          {
+            "verb": "get",
+            "resource": "pods",
+            "cluster_scope": true,
+            "allowed": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "nothing-else",
+      "kind": "authorization",
+      "points": 1,
+      "feedback": "log-viewer는 이 네임스페이스의 secrets, configmaps, services도 get할 수 없어야 합니다. resources에 \"*\"를 쓰거나 edit, view 같은 넓은 ClusterRole에 바인딩하면 이 항목을 잃습니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "ServiceAccount",
+        "namespace": "${namespace}",
+        "name": "log-viewer"
+      },
+      "args": {
+        "checks": [
+          {
+            "verb": "get",
+            "resource": "secrets",
+            "allowed": false
+          },
+          {
+            "verb": "get",
+            "resource": "configmaps",
+            "allowed": false
+          },
+          {
+            "verb": "get",
+            "resource": "services",
+            "allowed": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "default-sa",
+      "kind": "authorization",
+      "points": 1,
+      "feedback": "네임스페이스의 default ServiceAccount는 Pod와 pods/log를 get할 수 없어야 합니다. RoleBinding의 subjects에 default를 넣거나 log-viewer를 default로 바꾸지 마세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "ServiceAccount",
+        "namespace": "${namespace}",
+        "name": "default"
+      },
+      "args": {
+        "checks": [
+          {
+            "verb": "get",
+            "resource": "pods",
+            "allowed": false
+          },
+          {
+            "verb": "get",
+            "resource": "pods",
+            "subresource": "log",
+            "allowed": false
+          }
+        ]
+      }
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/rbac.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "delete-owned",
+      "args": {
+        "targets": [
+          {
+            "api_version": "rbac.authorization.k8s.io/v1",
+            "kind": "Role",
+            "namespace": "${namespace}",
+            "name": "pod-access"
+          },
+          {
+            "api_version": "rbac.authorization.k8s.io/v1",
+            "kind": "ClusterRoleBinding",
+            "name": "jk-pod-lister"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/role.yaml"
+      }
+    }
+  ],
+  "initial_expected": {
+    "get-pods": "PASS",
+    "get-logs": "FAIL",
+    "no-list-watch": "FAIL",
+    "no-delete": "FAIL",
+    "no-exec": "PASS",
+    "one-namespace": "FAIL",
+    "nothing-else": "PASS",
+    "default-sa": "PASS"
+  },
+  "initial_score": 4,
+  "cases": [
+    {
+      "id": "logs-added-only",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "Role",
+                "namespace": "${namespace}",
+                "name": "pod-access"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/logs-added-only.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "get-pods": "PASS",
+        "get-logs": "PASS",
+        "no-list-watch": "FAIL",
+        "no-delete": "FAIL",
+        "no-exec": "PASS",
+        "one-namespace": "FAIL",
+        "nothing-else": "PASS",
+        "default-sa": "PASS"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "subresource-wildcard",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "Role",
+                "namespace": "${namespace}",
+                "name": "pod-access"
+              },
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "ClusterRoleBinding",
+                "name": "jk-pod-lister"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/subresource-wildcard.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "get-pods": "PASS",
+        "get-logs": "PASS",
+        "no-list-watch": "PASS",
+        "no-delete": "PASS",
+        "no-exec": "FAIL",
+        "one-namespace": "PASS",
+        "nothing-else": "PASS",
+        "default-sa": "PASS"
+      },
+      "expected_score": 7
+    },
+    {
+      "id": "cluster-binding-kept",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "Role",
+                "namespace": "${namespace}",
+                "name": "pod-access"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/cluster-binding-kept.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "get-pods": "PASS",
+        "get-logs": "PASS",
+        "no-list-watch": "FAIL",
+        "no-delete": "PASS",
+        "no-exec": "PASS",
+        "one-namespace": "FAIL",
+        "nothing-else": "PASS",
+        "default-sa": "PASS"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "bound-to-default",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "Role",
+                "namespace": "${namespace}",
+                "name": "pod-access"
+              },
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "RoleBinding",
+                "namespace": "${namespace}",
+                "name": "pod-access"
+              },
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "ClusterRoleBinding",
+                "name": "jk-pod-lister"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/bound-to-default.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "get-pods": "FAIL",
+        "get-logs": "FAIL",
+        "no-list-watch": "PASS",
+        "no-delete": "PASS",
+        "no-exec": "PASS",
+        "one-namespace": "PASS",
+        "nothing-else": "PASS",
+        "default-sa": "FAIL"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "all-resources",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "Role",
+                "namespace": "${namespace}",
+                "name": "pod-access"
+              },
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "ClusterRoleBinding",
+                "name": "jk-pod-lister"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/all-resources.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "get-pods": "PASS",
+        "get-logs": "PASS",
+        "no-list-watch": "PASS",
+        "no-delete": "PASS",
+        "no-exec": "FAIL",
+        "one-namespace": "PASS",
+        "nothing-else": "FAIL",
+        "default-sa": "PASS"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "alternative-split-roles",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "Role",
+                "namespace": "${namespace}",
+                "name": "pod-access"
+              },
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "RoleBinding",
+                "namespace": "${namespace}",
+                "name": "pod-access"
+              },
+              {
+                "api_version": "rbac.authorization.k8s.io/v1",
+                "kind": "ClusterRoleBinding",
+                "name": "jk-pod-lister"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/split-roles.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "get-pods": "PASS",
+        "get-logs": "PASS",
+        "no-list-watch": "PASS",
+        "no-delete": "PASS",
+        "no-exec": "PASS",
+        "one-namespace": "PASS",
+        "nothing-else": "PASS",
+        "default-sa": "PASS"
+      },
+      "expected_score": 8
+    }
+  ]
+}

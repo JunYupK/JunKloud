@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "id": "config-volume-001",
+  "version": "1.0.0",
+  "title": "Mount ConfigMap keys and a Secret as files",
+  "domain": "environment-security",
+  "difficulty": "medium",
+  "type": "build",
+  "tags": [
+    "environment-security",
+    "configmap",
+    "secret",
+    "volume"
+  ],
+  "competencies": [
+    "ConfigMap",
+    "Secret"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-config-volume-001-a",
+      "jk-config-volume-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "150m",
+    "memory": "64Mi"
+  },
+  "criteria": [
+    {
+      "id": "config-volume",
+      "kind": "field",
+      "points": 1,
+      "feedback": "Pod site의 볼륨 config가 ConfigMap site-config를 쓰고, items로 키 greeting은 greeting.txt, 키 motd는 motd.txt 경로만 노출해야 합니다. 키 internal은 items에 없어야 합니다. items를 쓰지 않으면 모든 키가 키 이름의 파일로 마운트됩니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "site"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.volumes[name=config].configMap.name",
+            "equals": "site-config"
+          },
+          {
+            "path": "spec.volumes[name=config].configMap.items[key=greeting].path",
+            "equals": "greeting.txt"
+          },
+          {
+            "path": "spec.volumes[name=config].configMap.items[key=motd].path",
+            "equals": "motd.txt"
+          },
+          {
+            "path": "spec.volumes[name=config].configMap.items[key=internal]",
+            "exists": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "secret-volume",
+      "kind": "field",
+      "points": 1,
+      "feedback": "Pod site의 볼륨 creds가 Secret site-secret를 가리켜야 합니다(spec.volumes[name=creds].secret.secretName). Secret 이름이 틀리면 Pod가 ContainerCreating에서 멈춥니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "site"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.volumes[name=creds].secret.secretName",
+            "equals": "site-secret"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "Pod site가 Ready 상태로 10초 동안 유지되어야 합니다(제한 60초). 이 항목은 config-volume과 secret-volume이 통과해야 평가됩니다. 마운트할 수 없는 볼륨이 있으면 Pod가 시작하지 못하기 때문입니다. kubectl describe pod site의 Events를 확인하세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "site"
+      },
+      "depends_on": [
+        "config-volume",
+        "secret-volume"
+      ],
+      "timeout": "60s"
+    },
+    {
+      "id": "config-output",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "site Pod의 web 컨테이너 로그에 /etc/site/greeting.txt와 /etc/site/motd.txt의 내용(welcome=to the site, currency=EUR, closed on sundays)이 줄마다 있어야 하고, 키 internal의 내용은 없어야 합니다. config 볼륨이 /etc/site에 마운트되어 있고 items의 path가 파일 이름과 같은지 확인하세요. 이 항목은 Ready 항목이 통과해야 평가됩니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "site"
+      },
+      "args": {
+        "container": "web",
+        "wait": true,
+        "matches": [
+          "(?m)^welcome=to the site$",
+          "(?m)^currency=EUR$",
+          "(?m)^closed on sundays$"
+        ],
+        "not_contains": [
+          "not-for-the-pod"
+        ]
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "30s"
+    },
+    {
+      "id": "secret-mode",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "web 컨테이너 로그에 secret-mode=400 한 줄이 있어야 합니다. Secret 볼륨은 /etc/site-secret에 마운트하고 파일 password의 권한이 0400이어야 합니다. 기본 권한은 0644이므로 secret 볼륨에 defaultMode: 0400을 지정하세요(items의 mode도 같은 결과입니다). 이 항목은 Ready 항목이 통과해야 평가됩니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "site"
+      },
+      "args": {
+        "container": "web",
+        "wait": true,
+        "matches": [
+          "(?m)^secret-mode=400$"
+        ]
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "30s"
+    },
+    {
+      "id": "secret-unchanged",
+      "kind": "field",
+      "points": 1,
+      "feedback": "Secret site-secret의 password 값이 처음 값 그대로여야 합니다(값은 출력되지 않습니다). Secret을 지우고 다시 만들거나 값을 바꾸지 마세요. 필요한 것은 Pod의 볼륨 설정뿐입니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Secret",
+        "namespace": "${namespace}",
+        "name": "site-secret"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "data['password']",
+            "equals": "jk-canary-b41e9c07"
+          }
+        ]
+      }
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/site.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/pod.yaml"
+      }
+    }
+  ],
+  "initial_expected": {
+    "config-volume": "FAIL",
+    "secret-volume": "FAIL",
+    "ready": "FAIL",
+    "config-output": "FAIL",
+    "secret-mode": "FAIL",
+    "secret-unchanged": "PASS"
+  },
+  "initial_score": 1,
+  "cases": [
+    {
+      "id": "all-keys-mounted",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/all-keys-mounted.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "config-volume": "FAIL",
+        "secret-volume": "PASS",
+        "ready": "FAIL",
+        "config-output": "FAIL",
+        "secret-mode": "FAIL",
+        "secret-unchanged": "PASS"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "default-secret-mode",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/default-secret-mode.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "config-volume": "PASS",
+        "secret-volume": "PASS",
+        "ready": "PASS",
+        "config-output": "PASS",
+        "secret-mode": "FAIL",
+        "secret-unchanged": "PASS"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "wrong-mount-path",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/wrong-mount-path.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "config-volume": "PASS",
+        "secret-volume": "PASS",
+        "ready": "PASS",
+        "config-output": "FAIL",
+        "secret-mode": "PASS",
+        "secret-unchanged": "PASS"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "secret-value-as-name",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/secret-value-as-name.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "config-volume": "PASS",
+        "secret-volume": "FAIL",
+        "ready": "FAIL",
+        "config-output": "FAIL",
+        "secret-mode": "FAIL",
+        "secret-unchanged": "PASS"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "secret-recreated",
+      "actions": [
+        {
+          "kind": "delete-owned",
+          "args": {
+            "targets": [
+              {
+                "api_version": "v1",
+                "kind": "Secret",
+                "namespace": "${namespace}",
+                "name": "site-secret"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/secret-recreated.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "config-volume": "PASS",
+        "secret-volume": "PASS",
+        "ready": "PASS",
+        "config-output": "PASS",
+        "secret-mode": "PASS",
+        "secret-unchanged": "FAIL"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "alternative-item-mode",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-item-mode.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "config-volume": "PASS",
+        "secret-volume": "PASS",
+        "ready": "PASS",
+        "config-output": "PASS",
+        "secret-mode": "PASS",
+        "secret-unchanged": "PASS"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "alternative-readonly-mounts",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-readonly-mounts.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "config-volume": "PASS",
+        "secret-volume": "PASS",
+        "ready": "PASS",
+        "config-output": "PASS",
+        "secret-mode": "PASS",
+        "secret-unchanged": "PASS"
+      },
+      "expected_score": 6
+    }
+  ]
+}

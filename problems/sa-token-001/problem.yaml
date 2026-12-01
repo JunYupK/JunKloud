@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "id": "sa-token-001",
+  "version": "1.0.0",
+  "title": "Run a Pod without an API token",
+  "domain": "environment-security",
+  "difficulty": "easy",
+  "type": "build",
+  "tags": [
+    "environment-security",
+    "serviceaccount"
+  ],
+  "competencies": [
+    "ServiceAccount"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-sa-token-001-a",
+      "jk-sa-token-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "150m",
+    "memory": "64Mi"
+  },
+  "criteria": [
+    {
+      "id": "service-account",
+      "kind": "field",
+      "points": 1,
+      "feedback": "ServiceAccount metrics-agent를 만들고 automountServiceAccountToken을 false로 설정해야 합니다. kubectl create serviceaccount metrics-agent --dry-run=client -o yaml로 뼈대를 만들고 최상위에 automountServiceAccountToken: false를 추가하세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "ServiceAccount",
+        "namespace": "${namespace}",
+        "name": "metrics-agent"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "automountServiceAccountToken",
+            "equals": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "pod-account",
+      "kind": "field",
+      "points": 1,
+      "feedback": "Pod agent의 spec.serviceAccountName이 metrics-agent여야 합니다. 지정하지 않으면 네임스페이스의 default ServiceAccount로 실행됩니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "agent"
+      },
+      "args": {
+        "fields": [
+          {
+            "path": "spec.serviceAccountName",
+            "equals": "metrics-agent"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "Pod agent가 Ready 상태로 10초 동안 유지되어야 합니다(제한 60초). kubectl get pod agent와 kubectl describe pod agent로 상태와 이벤트를 확인하세요.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "agent"
+      },
+      "timeout": "60s"
+    },
+    {
+      "id": "no-token",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "agent Pod의 app 컨테이너 로그에 token=absent 한 줄이 있어야 합니다. 토큰이 마운트되면 token=mounted가 찍힙니다. Pod의 spec.automountServiceAccountToken은 ServiceAccount의 설정보다 우선하므로 Pod에서 true로 덮어쓰지 마세요. 이 항목은 Ready 항목이 통과해야 평가됩니다.",
+      "target": {
+        "api_version": "v1",
+        "kind": "Pod",
+        "namespace": "${namespace}",
+        "name": "agent"
+      },
+      "args": {
+        "container": "app",
+        "matches": [
+          "(?m)^token=absent$"
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "30s"
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/notes.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/agent.yaml"
+      }
+    }
+  ],
+  "initial_expected": {
+    "service-account": "FAIL",
+    "pod-account": "FAIL",
+    "ready": "FAIL",
+    "no-token": "FAIL"
+  },
+  "initial_score": 0,
+  "cases": [
+    {
+      "id": "automount-default",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/automount-default.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "service-account": "FAIL",
+        "pod-account": "PASS",
+        "ready": "PASS",
+        "no-token": "FAIL"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "pod-override",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/pod-override.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "service-account": "PASS",
+        "pod-account": "PASS",
+        "ready": "PASS",
+        "no-token": "FAIL"
+      },
+      "expected_score": 3
+    },
+    {
+      "id": "default-account",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/default-account.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "service-account": "PASS",
+        "pod-account": "FAIL",
+        "ready": "PASS",
+        "no-token": "FAIL"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "pod-level-opt-out",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/pod-level-opt-out.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "service-account": "PASS",
+        "pod-account": "FAIL",
+        "ready": "PASS",
+        "no-token": "PASS"
+      },
+      "expected_score": 3
+    },
+    {
+      "id": "alternative-both-opt-out",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-both-opt-out.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "service-account": "PASS",
+        "pod-account": "PASS",
+        "ready": "PASS",
+        "no-token": "PASS"
+      },
+      "expected_score": 4
+    }
+  ]
+}

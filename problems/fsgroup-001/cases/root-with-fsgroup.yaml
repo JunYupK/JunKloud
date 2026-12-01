@@ -1,0 +1,96 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "ledger-writer",
+    "namespace": "${namespace}"
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "ledger-writer"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "ledger-writer"
+        }
+      },
+      "spec": {
+        "terminationGracePeriodSeconds": 2,
+        "initContainers": [
+          {
+            "name": "prepare",
+            "image": "docker.io/library/busybox:1.37.0",
+            "imagePullPolicy": "Never",
+            "command": [
+              "sh",
+              "-c",
+              "chgrp 30001 /data && chmod 2770 /data"
+            ],
+            "securityContext": {
+              "runAsUser": 0,
+              "runAsGroup": 0,
+              "runAsNonRoot": false
+            },
+            "volumeMounts": [
+              {
+                "name": "data",
+                "mountPath": "/data"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "8Mi"
+              },
+              "limits": {
+                "cpu": "75m",
+                "memory": "32Mi"
+              }
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "app",
+            "image": "docker.io/library/busybox:1.37.0",
+            "imagePullPolicy": "Never",
+            "command": [
+              "sh",
+              "-c",
+              "while true; do if [ \"$(id -u)\" = 0 ]; then echo \"refusing to run as root\"; elif { date > /data/heartbeat; } 2>/dev/null; then echo \"write ok\"; else echo \"write failed\"; fi; sleep 3; done"
+            ],
+            "volumeMounts": [
+              {
+                "name": "data",
+                "mountPath": "/data"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "8Mi"
+              },
+              "limits": {
+                "cpu": "75m",
+                "memory": "32Mi"
+              }
+            }
+          }
+        ],
+        "volumes": [
+          {
+            "name": "data",
+            "emptyDir": {}
+          }
+        ],
+        "securityContext": {
+          "fsGroup": 30001
+        }
+      }
+    }
+  }
+}

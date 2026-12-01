@@ -81,6 +81,18 @@
       ]
     },
     {
+      "id": "environment-security-2",
+      "domain": "environment-security",
+      "count": 4,
+      "points": 25,
+      "problems": [
+        "sa-token-001",
+        "config-volume-001",
+        "fsgroup-001",
+        "pod-log-rbac-001"
+      ]
+    },
+    {
       "id": "networking",
       "domain": "networking",
       "count": 3,

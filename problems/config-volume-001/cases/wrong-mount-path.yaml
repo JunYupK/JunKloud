@@ -1,0 +1,67 @@
+{
+  "apiVersion": "v1",
+  "kind": "Pod",
+  "metadata": {
+    "name": "site",
+    "namespace": "${namespace}"
+  },
+  "spec": {
+    "containers": [
+      {
+        "name": "web",
+        "image": "docker.io/library/busybox:1.37.0",
+        "imagePullPolicy": "Never",
+        "command": [
+          "sh",
+          "-c",
+          "cat /etc/site/greeting.txt; cat /etc/site/motd.txt; printf 'secret-mode=%s\\n' \"$(stat -L -c %a /etc/site-secret/password)\"; exec sleep 3600"
+        ],
+        "resources": {
+          "requests": {
+            "cpu": "10m",
+            "memory": "8Mi"
+          },
+          "limits": {
+            "cpu": "75m",
+            "memory": "32Mi"
+          }
+        },
+        "volumeMounts": [
+          {
+            "name": "config",
+            "mountPath": "/etc/siteconf"
+          },
+          {
+            "name": "creds",
+            "mountPath": "/etc/site-secret"
+          }
+        ]
+      }
+    ],
+    "volumes": [
+      {
+        "name": "config",
+        "configMap": {
+          "name": "site-config",
+          "items": [
+            {
+              "key": "greeting",
+              "path": "greeting.txt"
+            },
+            {
+              "key": "motd",
+              "path": "motd.txt"
+            }
+          ]
+        }
+      },
+      {
+        "name": "creds",
+        "secret": {
+          "secretName": "site-secret",
+          "defaultMode": 256
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,324 @@
+{
+  "schema_version": 1,
+  "id": "fsgroup-001",
+  "version": "1.0.0",
+  "title": "Make a non-root workload able to write to its volume",
+  "domain": "environment-security",
+  "difficulty": "hard",
+  "type": "behavioral",
+  "tags": [
+    "environment-security",
+    "security-context",
+    "fsgroup",
+    "volume"
+  ],
+  "competencies": [
+    "SecurityContext and capabilities"
+  ],
+  "capabilities": [],
+  "parameters": {
+    "namespace": [
+      "jk-fsgroup-001-a",
+      "jk-fsgroup-001-b"
+    ]
+  },
+  "namespace": "${namespace}",
+  "budget": {
+    "cpu": "300m",
+    "memory": "128Mi"
+  },
+  "criteria": [
+    {
+      "id": "ready",
+      "kind": "ready",
+      "points": 1,
+      "feedback": "Deployment ledger-writer의 replica 1개가 10초 동안 Ready여야 합니다(제한 90초). securityContext를 바꾸면 새 ReplicaSet이 만들어지니 kubectl rollout status deploy/ledger-writer로 끝까지 확인하세요.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-writer"
+      },
+      "args": {
+        "replicas": 1
+      },
+      "timeout": "90s"
+    },
+    {
+      "id": "run-as-user",
+      "kind": "security-context",
+      "points": 1,
+      "feedback": "컨테이너 app에 적용되는 runAsUser가 10001이어야 합니다. Pod 수준(spec.template.spec.securityContext)이나 컨테이너 수준 어느 쪽에 적어도 되지만 컨테이너 값이 Pod 값보다 우선합니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-writer"
+      },
+      "args": {
+        "containers": [
+          {
+            "name": "app",
+            "run_as_user": 10001
+          }
+        ]
+      }
+    },
+    {
+      "id": "run-as-group",
+      "kind": "security-context",
+      "points": 1,
+      "feedback": "컨테이너 app에 적용되는 runAsGroup이 20001이어야 합니다. runAsGroup을 적지 않으면 프로세스의 기본 그룹은 0(root)입니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-writer"
+      },
+      "args": {
+        "containers": [
+          {
+            "name": "app",
+            "run_as_group": 20001
+          }
+        ]
+      }
+    },
+    {
+      "id": "fs-group",
+      "kind": "security-context",
+      "points": 1,
+      "feedback": "Pod 수준 securityContext의 fsGroup이 30001이어야 합니다. fsGroup은 Pod에만 있는 필드이며, 볼륨의 그룹 소유권을 이 값으로 맞추고 이 그룹을 컨테이너 프로세스의 보조 그룹에 넣습니다. 볼륨 data의 그룹은 init 컨테이너 prepare의 명령(chgrp 30001)이나 kubectl exec로 ls -ld /data를 실행해서 확인할 수 있습니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-writer"
+      },
+      "args": {
+        "pod": {
+          "fs_group": 30001
+        }
+      }
+    },
+    {
+      "id": "process-uid",
+      "kind": "security-context",
+      "points": 1,
+      "feedback": "실행 중인 app 컨테이너의 프로세스가 실제로 uid 10001로 돌아야 합니다(채점기가 컨테이너에서 id -u를 읽습니다). 이 항목은 Ready 항목이 통과해야 평가됩니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-writer"
+      },
+      "args": {
+        "behavior": {
+          "container": "app",
+          "uid": 10001
+        }
+      },
+      "depends_on": [
+        "ready"
+      ]
+    },
+    {
+      "id": "process-gid",
+      "kind": "security-context",
+      "points": 1,
+      "feedback": "실행 중인 app 컨테이너의 프로세스가 실제로 gid 20001로 돌아야 합니다(id -g). fsGroup은 기본 그룹을 바꾸지 않고 보조 그룹만 더합니다. 이 항목은 Ready 항목이 통과해야 평가됩니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-writer"
+      },
+      "args": {
+        "behavior": {
+          "container": "app",
+          "gid": 20001
+        }
+      },
+      "depends_on": [
+        "ready"
+      ]
+    },
+    {
+      "id": "volume-write",
+      "kind": "logs",
+      "points": 1,
+      "feedback": "app 컨테이너 로그에 write ok 한 줄이 있어야 합니다. /data는 그룹 30001만 쓸 수 있으므로 fsGroup 30001로 이 그룹이 보조 그룹이 되어야 쓰기가 성공합니다. 쓰기가 거부되면 write failed가 찍히고, root로 실행하면 refusing to run as root가 찍힙니다. 이 항목은 Ready 항목이 통과해야 평가됩니다.",
+      "target": {
+        "api_version": "apps/v1",
+        "kind": "Deployment",
+        "namespace": "${namespace}",
+        "name": "ledger-writer"
+      },
+      "args": {
+        "container": "app",
+        "matches": [
+          "(?m)^write ok$"
+        ],
+        "wait": true
+      },
+      "depends_on": [
+        "ready"
+      ],
+      "timeout": "30s"
+    }
+  ],
+  "setup": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "setup/ledger-writer.yaml"
+      }
+    }
+  ],
+  "solution": [
+    {
+      "kind": "apply",
+      "args": {
+        "path": "solution/ledger-writer.yaml"
+      }
+    }
+  ],
+  "initial_expected": {
+    "ready": "PASS",
+    "run-as-user": "FAIL",
+    "run-as-group": "FAIL",
+    "fs-group": "FAIL",
+    "process-uid": "FAIL",
+    "process-gid": "FAIL",
+    "volume-write": "FAIL"
+  },
+  "initial_score": 1,
+  "cases": [
+    {
+      "id": "root-with-fsgroup",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/root-with-fsgroup.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "ready": "PASS",
+        "run-as-user": "FAIL",
+        "run-as-group": "FAIL",
+        "fs-group": "PASS",
+        "process-uid": "FAIL",
+        "process-gid": "FAIL",
+        "volume-write": "FAIL"
+      },
+      "expected_score": 2
+    },
+    {
+      "id": "no-fsgroup",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/no-fsgroup.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "ready": "PASS",
+        "run-as-user": "PASS",
+        "run-as-group": "PASS",
+        "fs-group": "FAIL",
+        "process-uid": "PASS",
+        "process-gid": "PASS",
+        "volume-write": "FAIL"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "no-run-as-group",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/no-run-as-group.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "ready": "PASS",
+        "run-as-user": "PASS",
+        "run-as-group": "FAIL",
+        "fs-group": "PASS",
+        "process-uid": "PASS",
+        "process-gid": "FAIL",
+        "volume-write": "PASS"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "wrong-fsgroup",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/wrong-fsgroup.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "ready": "PASS",
+        "run-as-user": "PASS",
+        "run-as-group": "PASS",
+        "fs-group": "FAIL",
+        "process-uid": "PASS",
+        "process-gid": "PASS",
+        "volume-write": "FAIL"
+      },
+      "expected_score": 5
+    },
+    {
+      "id": "supplemental-instead",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/supplemental-instead.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "ready": "PASS",
+        "run-as-user": "PASS",
+        "run-as-group": "PASS",
+        "fs-group": "FAIL",
+        "process-uid": "PASS",
+        "process-gid": "PASS",
+        "volume-write": "PASS"
+      },
+      "expected_score": 6
+    },
+    {
+      "id": "alternative-container-level",
+      "actions": [
+        {
+          "kind": "apply",
+          "args": {
+            "path": "cases/alternative-container-level.yaml"
+          }
+        }
+      ],
+      "expected": {
+        "ready": "PASS",
+        "run-as-user": "PASS",
+        "run-as-group": "PASS",
+        "fs-group": "PASS",
+        "process-uid": "PASS",
+        "process-gid": "PASS",
+        "volume-write": "PASS"
+      },
+      "expected_score": 7
+    }
+  ]
+}

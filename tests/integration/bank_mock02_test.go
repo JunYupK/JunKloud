@@ -24,7 +24,9 @@ func TestMock02BankSmoke(t *testing.T) {
 // problems with -run '^TestMock02Bank$/^(id1|id2)$'. A -run filter that
 // leaves fewer than five problems skips the practice-5 CLI step, and once the
 // group has five or more it fails under a filter (ruling P3: the problem
-// subtests' PASS is the evidence).
+// subtests' PASS is the evidence). config-volume-001 plants a Secret value:
+// mock02Forbidden hands it to the leak guard, which fails the run if any
+// evaluation shows it (ruling P4).
 func TestMock02Bank(t *testing.T) {
-	validateGroup(t, loadGroup(t, mock02IDs))
+	validateGroupGuarded(t, loadGroup(t, mock02IDs), true, mock02Forbidden)
 }

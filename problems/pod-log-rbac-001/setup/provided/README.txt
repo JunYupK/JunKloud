@@ -1,0 +1,1 @@
+ServiceAccount log-viewer, Role pod-access, RoleBinding pod-access and a ClusterRoleBinding already exist (see the question). No workload is involved: access is checked by asking the cluster what log-viewer may do.

@@ -1,0 +1,43 @@
+{
+  "apiVersion": "v1",
+  "kind": "ServiceAccount",
+  "metadata": {
+    "name": "metrics-agent",
+    "namespace": "${namespace}"
+  },
+  "automountServiceAccountToken": false
+}
+---
+{
+  "apiVersion": "v1",
+  "kind": "Pod",
+  "metadata": {
+    "name": "agent",
+    "namespace": "${namespace}"
+  },
+  "spec": {
+    "serviceAccountName": "metrics-agent",
+    "containers": [
+      {
+        "name": "app",
+        "image": "docker.io/library/busybox:1.37.0",
+        "imagePullPolicy": "Never",
+        "command": [
+          "sh",
+          "-c",
+          "if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo token=mounted; else echo token=absent; fi; exec sleep 3600"
+        ],
+        "resources": {
+          "requests": {
+            "cpu": "10m",
+            "memory": "8Mi"
+          },
+          "limits": {
+            "cpu": "75m",
+            "memory": "32Mi"
+          }
+        }
+      }
+    ]
+  }
+}

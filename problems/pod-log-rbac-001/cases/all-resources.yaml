@@ -1,0 +1,21 @@
+{
+  "apiVersion": "rbac.authorization.k8s.io/v1",
+  "kind": "Role",
+  "metadata": {
+    "name": "pod-access",
+    "namespace": "${namespace}"
+  },
+  "rules": [
+    {
+      "apiGroups": [
+        ""
+      ],
+      "resources": [
+        "*"
+      ],
+      "verbs": [
+        "get"
+      ]
+    }
+  ]
+}

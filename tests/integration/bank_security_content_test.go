@@ -164,11 +164,13 @@ func readCoverageGroups(t *testing.T) []coverageGroup {
 func TestSecurityCoverage(t *testing.T) {
 	found := 0
 	for _, g := range readCoverageGroups(t) {
-		if g.Domain != model.DomainEnvironmentSecurity {
+		// environment-security-2 shares the domain; the original group is
+		// selected by its ID.
+		if g.ID != "environment-security" {
 			continue
 		}
+		testutil.Equal(t, g.Domain, model.DomainEnvironmentSecurity)
 		found++
-		testutil.Equal(t, g.ID, "environment-security")
 		testutil.Equal(t, g.Count, 5)
 		testutil.Equal(t, g.Points, 25)
 		testutil.Equal(t, g.Problems, securityIDs)

@@ -189,14 +189,15 @@ func TestDeploymentCoverage(t *testing.T) {
 	// design-build 5/20 + deployment 4/20 + observability 3/15 +
 	// environment-security 5/25 + networking 3/20, no problem in two groups
 	// (checked above through seen), plus the mock-02 groups: design-build-2
-	// 3/16 (Task 2), deployment-2 2/15 (Task 3) and observability-2 2/10
-	// (Task 4). Each later mock-02 task adds its group here; after Task 6
-	// the bank is 33 problems and 180 points. The original deployment group
+	// 3/16 (Task 2), deployment-2 2/15 (Task 3), observability-2 2/10
+	// (Task 4) and environment-security-2 4/25 (Task 5). Each later mock-02
+	// task adds its group here; after Task 6 the bank is 33 problems and 180
+	// points. The original deployment group
 	// is selected by its ID, not its domain, because deployment-2 shares the
 	// domain.
-	testutil.Equal(t, count, 27)
-	testutil.Equal(t, points, 141)
-	testutil.Equal(t, len(seen), 27)
+	testutil.Equal(t, count, 31)
+	testutil.Equal(t, points, 166)
+	testutil.Equal(t, len(seen), 31)
 	testutil.Equal(t, problem.PracticeMinCount, 5)
 	_, err = problem.Select(loadGroup(t, deploymentIDs), problem.SelectOptions{Mode: model.ModePractice, Count: 4, Seed: 1})
 	if !errors.Is(err, problem.ErrInvalidCount) {

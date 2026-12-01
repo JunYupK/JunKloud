@@ -27,9 +27,10 @@ import (
 //	Task 2 (design-build): job-parallel-001, command-args-001, native-sidecar-001
 //	Task 3 (deployment):   helm-rollback-001, recreate-strategy-001
 //	Task 4 (observability): logs-hunt-001, scheduling-fix-001
+//	Task 5 (environment-security): sa-token-001, config-volume-001, fsgroup-001, pod-log-rbac-001
 
 // mock02IDs lists every mock-02 problem written so far, in task order.
-var mock02IDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001", "helm-rollback-001", "recreate-strategy-001", "logs-hunt-001", "scheduling-fix-001"}
+var mock02IDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001", "helm-rollback-001", "recreate-strategy-001", "logs-hunt-001", "scheduling-fix-001", "sa-token-001", "config-volume-001", "fsgroup-001", "pod-log-rbac-001"}
 
 // mock02DesignBuildIDs is the design-build-2 coverage group.
 var mock02DesignBuildIDs = []string{"job-parallel-001", "command-args-001", "native-sidecar-001"}
@@ -40,6 +41,9 @@ var mock02DeploymentIDs = []string{"helm-rollback-001", "recreate-strategy-001"}
 // mock02ObservabilityIDs is the observability-2 coverage group.
 var mock02ObservabilityIDs = []string{"logs-hunt-001", "scheduling-fix-001"}
 
+// mock02SecurityIDs is the environment-security-2 coverage group.
+var mock02SecurityIDs = []string{"sa-token-001", "config-volume-001", "fsgroup-001", "pod-log-rbac-001"}
+
 const (
 	mock02DesignBuildCompetency = "Design and build workloads with observable application behavior"
 	mock02DeploymentCompetency  = "Deploy applications with observable release and rollout goals"
@@ -48,14 +52,18 @@ const (
 )
 
 // mock02Competencies pins each package's competency list.
-var mock02Competencies = map[string]string{
-	"job-parallel-001":      mock02DesignBuildCompetency,
-	"command-args-001":      mock02DesignBuildCompetency,
-	"native-sidecar-001":    mock02DesignBuildCompetency,
-	"helm-rollback-001":     mock02DeploymentCompetency,
-	"recreate-strategy-001": mock02DeploymentCompetency,
-	"logs-hunt-001":         mock02LogsCompetency,
-	"scheduling-fix-001":    mock02SchedulingCompetency,
+var mock02Competencies = map[string][]string{
+	"job-parallel-001":      {mock02DesignBuildCompetency},
+	"command-args-001":      {mock02DesignBuildCompetency},
+	"native-sidecar-001":    {mock02DesignBuildCompetency},
+	"helm-rollback-001":     {mock02DeploymentCompetency},
+	"recreate-strategy-001": {mock02DeploymentCompetency},
+	"logs-hunt-001":         {mock02LogsCompetency},
+	"scheduling-fix-001":    {mock02SchedulingCompetency},
+	"sa-token-001":          {"ServiceAccount"},
+	"config-volume-001":     {"ConfigMap", "Secret"},
+	"fsgroup-001":           {"SecurityContext and capabilities"},
+	"pod-log-rbac-001":      {"authentication and authorization", "ServiceAccount"},
 }
 
 var mock02Domains = map[string]string{
@@ -66,6 +74,10 @@ var mock02Domains = map[string]string{
 	"recreate-strategy-001": model.DomainDeployment,
 	"logs-hunt-001":         model.DomainObservability,
 	"scheduling-fix-001":    model.DomainObservability,
+	"sa-token-001":          model.DomainEnvironmentSecurity,
+	"config-volume-001":     model.DomainEnvironmentSecurity,
+	"fsgroup-001":           model.DomainEnvironmentSecurity,
+	"pod-log-rbac-001":      model.DomainEnvironmentSecurity,
 }
 
 var mock02Types = map[string]string{
@@ -76,6 +88,10 @@ var mock02Types = map[string]string{
 	"recreate-strategy-001": "modify",
 	"logs-hunt-001":         "troubleshoot",
 	"scheduling-fix-001":    "troubleshoot",
+	"sa-token-001":          "build",
+	"config-volume-001":     "build",
+	"fsgroup-001":           "behavioral",
+	"pod-log-rbac-001":      "modify",
 }
 
 var mock02Difficulties = map[string]string{
@@ -86,6 +102,10 @@ var mock02Difficulties = map[string]string{
 	"recreate-strategy-001": "medium",
 	"logs-hunt-001":         "easy",
 	"scheduling-fix-001":    "medium",
+	"sa-token-001":          "easy",
+	"config-volume-001":     "medium",
+	"fsgroup-001":           "hard",
+	"pod-log-rbac-001":      "hard",
 }
 
 var mock02Points = map[string]int{
@@ -96,6 +116,10 @@ var mock02Points = map[string]int{
 	"recreate-strategy-001": 8,
 	"logs-hunt-001":         3,
 	"scheduling-fix-001":    7,
+	"sa-token-001":          4,
+	"config-volume-001":     6,
+	"fsgroup-001":           7,
+	"pod-log-rbac-001":      8,
 }
 
 // mock02InitialScores pins the score of the untouched environment.
@@ -107,6 +131,10 @@ var mock02InitialScores = map[string]int{
 	"recreate-strategy-001": 1,
 	"logs-hunt-001":         0,
 	"scheduling-fix-001":    0,
+	"sa-token-001":          0,
+	"config-volume-001":     1,
+	"fsgroup-001":           1,
+	"pod-log-rbac-001":      4,
 }
 
 var mock02Capabilities = map[string][]string{
@@ -117,6 +145,10 @@ var mock02Capabilities = map[string][]string{
 	"recreate-strategy-001": nil,
 	"logs-hunt-001":         nil,
 	"scheduling-fix-001":    nil,
+	"sa-token-001":          nil,
+	"config-volume-001":     nil,
+	"fsgroup-001":           nil,
+	"pod-log-rbac-001":      nil,
 }
 
 // mock02Cases maps problem ID -> case ID -> expected score. The table pins the
@@ -177,6 +209,38 @@ var mock02Cases = map[string]map[string]int{
 		"alternative-recreated":         7,
 		"alternative-equivalent-values": 7,
 	},
+	"sa-token-001": {
+		"automount-default":        2,
+		"pod-override":             3,
+		"default-account":          2,
+		"pod-level-opt-out":        3,
+		"alternative-both-opt-out": 4,
+	},
+	"config-volume-001": {
+		"all-keys-mounted":            2,
+		"default-secret-mode":         5,
+		"wrong-mount-path":            5,
+		"secret-value-as-name":        2,
+		"secret-recreated":            5,
+		"alternative-item-mode":       6,
+		"alternative-readonly-mounts": 6,
+	},
+	"fsgroup-001": {
+		"root-with-fsgroup":           2,
+		"no-fsgroup":                  5,
+		"no-run-as-group":             5,
+		"wrong-fsgroup":               5,
+		"supplemental-instead":        6,
+		"alternative-container-level": 7,
+	},
+	"pod-log-rbac-001": {
+		"logs-added-only":         5,
+		"subresource-wildcard":    7,
+		"cluster-binding-kept":    6,
+		"bound-to-default":        5,
+		"all-resources":           6,
+		"alternative-split-roles": 8,
+	},
 }
 
 // mock02Order pins each package's criteria, in order.
@@ -188,6 +252,10 @@ var mock02Order = map[string][]string{
 	"recreate-strategy-001": {"deployment", "strategy", "replicas", "new-version", "change-cause", "history-limit", "ready", "output"},
 	"logs-hunt-001":         {"pod", "container", "trace"},
 	"scheduling-fix-001":    {"node-selector", "cpu-request", "memory-request", "ready", "started", "event-reason", "event-cause"},
+	"sa-token-001":          {"service-account", "pod-account", "ready", "no-token"},
+	"config-volume-001":     {"config-volume", "secret-volume", "ready", "config-output", "secret-mode", "secret-unchanged"},
+	"fsgroup-001":           {"ready", "run-as-user", "run-as-group", "fs-group", "process-uid", "process-gid", "volume-write"},
+	"pod-log-rbac-001":      {"get-pods", "get-logs", "no-list-watch", "no-delete", "no-exec", "one-namespace", "nothing-else", "default-sa"},
 }
 
 // mock02Phrases are pinned in each question: every graded literal and every
@@ -288,6 +356,75 @@ var mock02Phrases = map[string][]string{
 		"only when the `nodeSelector` and both requests are right",
 		"Each requirement is worth 1 point",
 	},
+	"sa-token-001": {
+		"ServiceAccount named `metrics-agent`",
+		"`automountServiceAccountToken: false`",
+		"Pod `agent`",
+		"`serviceAccountName`",
+		"container named `app`",
+		"`token=absent`",
+		"10-second stability window, 60-second limit",
+		"30-second limit",
+		"Each requirement is worth 1 point",
+	},
+	"config-volume-001": {
+		"ConfigMap `site-config`",
+		"Secret `site-secret`",
+		"Pod `site`",
+		"container named `web`",
+		"volume named `config`",
+		"`/etc/site`",
+		"`items`",
+		"`greeting.txt`",
+		"`motd.txt`",
+		"volume named `creds`",
+		"`/etc/site-secret`",
+		"mode `0400`",
+		"`defaultMode: 0400`",
+		"still hold the `password` value",
+		"the grade never shows it",
+		"10-second stability window, 60-second limit",
+		"`welcome=to the site`",
+		"`currency=EUR`",
+		"`closed on sundays`",
+		"`secret-mode=400`",
+		"30-second limit",
+		"Each requirement is worth 1 point",
+	},
+	"fsgroup-001": {
+		"Deployment `ledger-writer`",
+		"init container `prepare`",
+		"volume `data`",
+		"`/data`",
+		"group `30001`",
+		"`refusing to run as root`",
+		"`write ok`",
+		"`write failed`",
+		"user ID `10001` (`runAsUser`)",
+		"group ID `20001` (`runAsGroup`)",
+		"`fsGroup`",
+		"10-second stability window, 90-second limit",
+		"`id -u`",
+		"`id -g`",
+		"30-second limit",
+		"Each requirement is worth 1 point",
+	},
+	"pod-log-rbac-001": {
+		"ServiceAccount `log-viewer`",
+		"Role `pod-access`",
+		"ClusterRoleBinding",
+		"`get` on `pods`",
+		"`get` on `pods/log`",
+		"`list` and `watch` on `pods`",
+		"`delete` and `deletecollection` on `pods`",
+		"`create` and `get` on `pods/exec`",
+		"`kube-system`",
+		"across all namespaces",
+		"`secrets`, `configmaps` and `services`",
+		"`default` ServiceAccount",
+		"not removed when the problem is reset",
+		"Each requirement is worth 1 point",
+	},
 }
 
 // mock02UngradedClauses may appear in no question: a "do not change X"
@@ -339,7 +476,7 @@ func TestMock02ContentProblems(t *testing.T) {
 			testutil.Equal(t, p.Domain, mock02Domains[p.ID])
 			testutil.Equal(t, p.Type, mock02Types[p.ID])
 			testutil.Equal(t, p.Difficulty, mock02Difficulties[p.ID])
-			testutil.Equal(t, p.Competencies, []string{mock02Competencies[p.ID]})
+			testutil.Equal(t, p.Competencies, mock02Competencies[p.ID])
 			testutil.Equal(t, sumPoints([]model.Problem{p}), mock02Points[p.ID])
 			for _, c := range p.Criteria {
 				testutil.Equal(t, c.Points, 1)
@@ -1549,19 +1686,804 @@ func TestMock02SchedulingFixContracts(t *testing.T) {
 	}
 }
 
+// ------------------------------------------------------------ sa-token-001
+
+const saTokenScript = `if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo token=mounted; else echo token=absent; fi; exec sleep 3600`
+
+func TestMock02SaTokenContracts(t *testing.T) {
+	p := loadGroup(t, []string{"sa-token-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-sa-token-001-a jk-sa-token-001-b]")
+	testutil.Equal(t, len(p.Scope.ClusterResources), 0)
+
+	setup := mock02Group(t, p, "setup", p.Setup)
+	testutil.Equal(t, setup.order, []string{"ConfigMap/task-notes"})
+
+	// Solution: the ServiceAccount that opts out of the token mount, then the
+	// Pod that runs as it and says nothing about mounting itself.
+	sol := mock02Group(t, p, "solution", p.Solution)
+	testutil.Equal(t, sol.order, []string{"ServiceAccount/metrics-agent", "Pod/agent"})
+	sa, pod := sol.objs["ServiceAccount/metrics-agent"], sol.objs["Pod/agent"]
+	testutil.Equal(t, nestedString(t, sa, "metadata", "namespace"), ns)
+	testutil.Equal(t, sa["automountServiceAccountToken"], any(false))
+	testutil.Equal(t, nestedString(t, pod, "metadata", "namespace"), ns)
+	spec := mock02Specs(t, pod, "spec")
+	testutil.Equal(t, spec["serviceAccountName"], any("metrics-agent"))
+	if _, ok := spec["automountServiceAccountToken"]; ok {
+		t.Error("the solution Pod sets automountServiceAccountToken itself")
+	}
+	app := mock02PodContainer(t, pod, false, "app")
+	testutil.Equal(t, len(spec["containers"].([]any)), 1)
+	testutil.Equal(t, app["image"], any(mock02Image))
+	testutil.Equal(t, app["imagePullPolicy"], any("Never"))
+	sameJSON(t, "app command", app["command"], []any{"sh", "-c", saTokenScript})
+
+	crit := mock02Criteria(p)
+	saRef := model.ObjectRef{APIVersion: "v1", Kind: "ServiceAccount", Namespace: "${namespace}", Name: "metrics-agent"}
+	podRef := model.ObjectRef{APIVersion: "v1", Kind: "Pod", Namespace: "${namespace}", Name: "agent"}
+	testutil.Equal(t, crit["service-account"].Kind, model.CriterionField)
+	testutil.Equal(t, crit["service-account"].Target, saRef)
+	sameJSON(t, "service-account args", crit["service-account"].Args, map[string]any{"fields": []any{
+		map[string]any{"path": "automountServiceAccountToken", "equals": false},
+	}})
+	testutil.Equal(t, crit["pod-account"].Kind, model.CriterionField)
+	testutil.Equal(t, crit["pod-account"].Target, podRef)
+	sameJSON(t, "pod-account args", crit["pod-account"].Args, map[string]any{"fields": []any{
+		map[string]any{"path": "spec.serviceAccountName", "equals": "metrics-agent"},
+	}})
+	testutil.Equal(t, crit["ready"].Kind, model.CriterionReady)
+	testutil.Equal(t, crit["ready"].Target, podRef)
+	testutil.Equal(t, crit["ready"].Timeout, 60*time.Second)
+	testutil.Equal(t, crit["no-token"].Kind, model.CriterionLogs)
+	testutil.Equal(t, crit["no-token"].Target, podRef)
+	sameJSON(t, "no-token args", crit["no-token"].Args, map[string]any{"container": "app", "matches": []any{"(?m)^token=absent$"}, "wait": true})
+	testutil.Equal(t, crit["no-token"].DependsOn, []string{"ready"})
+	testutil.Equal(t, crit["no-token"].Timeout, 30*time.Second)
+
+	// Cases: the solution with exactly one named mistake.
+	mutations := map[string]func(sa, pod map[string]any){
+		"automount-default": func(sa, pod map[string]any) { delete(sa, "automountServiceAccountToken") },
+		"pod-override":      func(sa, pod map[string]any) { mock02Specs(t, pod, "spec")["automountServiceAccountToken"] = true },
+		"default-account":   func(sa, pod map[string]any) { delete(mock02Specs(t, pod, "spec"), "serviceAccountName") },
+		"pod-level-opt-out": func(sa, pod map[string]any) {
+			delete(mock02Specs(t, pod, "spec"), "serviceAccountName")
+			mock02Specs(t, pod, "spec")["automountServiceAccountToken"] = false
+		},
+		"alternative-both-opt-out": func(sa, pod map[string]any) { mock02Specs(t, pod, "spec")["automountServiceAccountToken"] = false },
+	}
+	testutil.Equal(t, len(mutations), len(p.Cases))
+	for _, c := range p.Cases {
+		mutate, ok := mutations[c.ID]
+		if !ok {
+			t.Fatalf("no contract for case %s", c.ID)
+		}
+		g := mock02Group(t, p, c.ID, c.Actions)
+		testutil.Equal(t, g.order, []string{"ServiceAccount/metrics-agent", "Pod/agent"})
+		testutil.Equal(t, len(g.deleted), 0)
+		wantSA, wantPod := mock02Clone(t, sa), mock02Clone(t, pod)
+		mutate(wantSA, wantPod)
+		sameJSON(t, c.ID+" ServiceAccount", g.objs["ServiceAccount/metrics-agent"], wantSA)
+		sameJSON(t, c.ID+" Pod", g.objs["Pod/agent"], wantPod)
+
+		// The criteria this case earns, derived from its facts: the token is
+		// mounted unless the Pod, or else its ServiceAccount, opts out.
+		gotSA, gotPod := g.objs["ServiceAccount/metrics-agent"], g.objs["Pod/agent"]
+		podSpec := mock02Specs(t, gotPod, "spec")
+		account, _ := podSpec["serviceAccountName"].(string)
+		mounted := true
+		if v, ok := podSpec["automountServiceAccountToken"].(bool); ok {
+			mounted = v
+		} else if account == "metrics-agent" {
+			if v, ok := gotSA["automountServiceAccountToken"].(bool); ok {
+				mounted = v
+			}
+		}
+		saOff, _ := gotSA["automountServiceAccountToken"].(bool)
+		pass := map[string]bool{
+			"service-account": gotSA["automountServiceAccountToken"] == any(false) && !saOff,
+			"pod-account":     account == "metrics-agent",
+			"ready":           true,
+			"no-token":        !mounted,
+		}
+		for id, ok := range pass {
+			status := model.StatusFail
+			if ok {
+				status = model.StatusPass
+			}
+			if c.Expected[id] != status {
+				t.Errorf("case %s criterion %s: the objects earn %s, expected %s", c.ID, id, status, c.Expected[id])
+			}
+		}
+	}
+}
+
+// -------------------------------------------------------- config-volume-001
+
+const (
+	configVolumeCanary = "jk-canary-b41e9c07"
+	configVolumeScript = `cat /etc/site/greeting.txt; cat /etc/site/motd.txt; printf 'secret-mode=%s\n' "$(stat -L -c %a /etc/site-secret/password)"; exec sleep 3600`
+)
+
+// mock02Forbidden lists, per problem, strings that no evaluation may ever
+// contain: the Secret values the packages plant. TestMock02Bank hands them to
+// the leak guard of bankProgress (ruling P4).
+var mock02Forbidden = map[string][]string{
+	"config-volume-001": {configVolumeCanary},
+}
+
+func mock02Volume(t *testing.T, pod map[string]any, name string) map[string]any {
+	t.Helper()
+	for _, v := range mock02Specs(t, pod, "spec")["volumes"].([]any) {
+		if m := v.(map[string]any); m["name"] == name {
+			return m
+		}
+	}
+	t.Fatalf("pod has no volume %q", name)
+	return nil
+}
+
+func mock02Mount(t *testing.T, pod map[string]any, name string) map[string]any {
+	t.Helper()
+	c := mock02PodContainer(t, pod, false, "web")
+	for _, m := range c["volumeMounts"].([]any) {
+		if mm := m.(map[string]any); mm["name"] == name {
+			return mm
+		}
+	}
+	t.Fatalf("container web has no mount %q", name)
+	return nil
+}
+
+func TestMock02ConfigVolumeContracts(t *testing.T) {
+	p := loadGroup(t, []string{"config-volume-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-config-volume-001-a jk-config-volume-001-b]")
+	testutil.Equal(t, len(p.Scope.ClusterResources), 0)
+
+	// Setup: the ConfigMap with three keys and the Secret with the canary.
+	setup := mock02Group(t, p, "setup", p.Setup)
+	testutil.Equal(t, setup.order, []string{"ConfigMap/site-config", "Secret/site-secret"})
+	cm := setup.objs["ConfigMap/site-config"]
+	testutil.Equal(t, nestedString(t, cm, "metadata", "namespace"), ns)
+	sameJSON(t, "ConfigMap data", cm["data"], map[string]any{
+		"greeting": "welcome=to the site\ncurrency=EUR\n",
+		"motd":     "closed on sundays\n",
+		"internal": "not-for-the-pod\n",
+	})
+	sec := setup.objs["Secret/site-secret"]
+	testutil.Equal(t, nestedString(t, sec, "metadata", "namespace"), ns)
+	testutil.Equal(t, nestedString(t, sec, "stringData", "password"), configVolumeCanary)
+	testutil.Equal(t, len(nestedMap(t, sec, "stringData")), 1)
+
+	// The canary lives in the setup Secret, the secret-unchanged criterion and
+	// the one case that plants it as a name: no learner-visible file,
+	// feedback or script shows it.
+	for name, b := range p.Files {
+		if strings.Contains(string(b), configVolumeCanary) && name != "setup/site.yaml" && name != "problem.yaml" && name != "cases/secret-value-as-name.yaml" {
+			t.Errorf("%s contains the planted Secret value", name)
+		}
+	}
+	for _, c := range p.Criteria {
+		if strings.Contains(c.Feedback, configVolumeCanary) {
+			t.Errorf("feedback of %s contains the planted Secret value", c.ID)
+		}
+	}
+	if strings.Contains(configVolumeScript, "cat /etc/site-secret") {
+		t.Error("the script prints the Secret")
+	}
+
+	// Solution: one Pod with the two volumes.
+	sol := mock02Group(t, p, "solution", p.Solution)
+	testutil.Equal(t, sol.order, []string{"Pod/site"})
+	testutil.Equal(t, len(sol.deleted), 0)
+	pod := sol.objs["Pod/site"]
+	testutil.Equal(t, nestedString(t, pod, "metadata", "namespace"), ns)
+	web := mock02PodContainer(t, pod, false, "web")
+	testutil.Equal(t, len(mock02Specs(t, pod, "spec")["containers"].([]any)), 1)
+	testutil.Equal(t, web["image"], any(mock02Image))
+	testutil.Equal(t, web["imagePullPolicy"], any("Never"))
+	sameJSON(t, "web command", web["command"], []any{"sh", "-c", configVolumeScript})
+	sameJSON(t, "config volume", mock02Volume(t, pod, "config"), map[string]any{"name": "config", "configMap": map[string]any{
+		"name": "site-config",
+		"items": []any{
+			map[string]any{"key": "greeting", "path": "greeting.txt"},
+			map[string]any{"key": "motd", "path": "motd.txt"},
+		}}})
+	sameJSON(t, "creds volume", mock02Volume(t, pod, "creds"), map[string]any{"name": "creds", "secret": map[string]any{"secretName": "site-secret", "defaultMode": 256}})
+	sameJSON(t, "config mount", mock02Mount(t, pod, "config"), map[string]any{"name": "config", "mountPath": "/etc/site"})
+	sameJSON(t, "creds mount", mock02Mount(t, pod, "creds"), map[string]any{"name": "creds", "mountPath": "/etc/site-secret"})
+
+	// Criteria.
+	crit := mock02Criteria(p)
+	podRef := model.ObjectRef{APIVersion: "v1", Kind: "Pod", Namespace: "${namespace}", Name: "site"}
+	for _, id := range []string{"config-volume", "secret-volume", "ready", "config-output", "secret-mode"} {
+		testutil.Equal(t, crit[id].Target, podRef)
+	}
+	testutil.Equal(t, crit["config-volume"].Kind, model.CriterionField)
+	sameJSON(t, "config-volume args", crit["config-volume"].Args, map[string]any{"fields": []any{
+		map[string]any{"path": "spec.volumes[name=config].configMap.name", "equals": "site-config"},
+		map[string]any{"path": "spec.volumes[name=config].configMap.items[key=greeting].path", "equals": "greeting.txt"},
+		map[string]any{"path": "spec.volumes[name=config].configMap.items[key=motd].path", "equals": "motd.txt"},
+		map[string]any{"path": "spec.volumes[name=config].configMap.items[key=internal]", "exists": false},
+	}})
+	testutil.Equal(t, crit["secret-volume"].Kind, model.CriterionField)
+	sameJSON(t, "secret-volume args", crit["secret-volume"].Args, map[string]any{"fields": []any{
+		map[string]any{"path": "spec.volumes[name=creds].secret.secretName", "equals": "site-secret"},
+	}})
+	// A Pod whose volume cannot be mounted stays in ContainerCreating, which
+	// ready cannot attribute to the learner (ERROR), so ready waits for both.
+	testutil.Equal(t, crit["ready"].Kind, model.CriterionReady)
+	testutil.Equal(t, crit["ready"].DependsOn, []string{"config-volume", "secret-volume"})
+	testutil.Equal(t, crit["ready"].Timeout, 60*time.Second)
+	testutil.Equal(t, crit["config-output"].Kind, model.CriterionLogs)
+	sameJSON(t, "config-output args", crit["config-output"].Args, map[string]any{
+		"container": "web", "wait": true,
+		"matches":      []any{"(?m)^welcome=to the site$", "(?m)^currency=EUR$", "(?m)^closed on sundays$"},
+		"not_contains": []any{"not-for-the-pod"},
+	})
+	testutil.Equal(t, crit["secret-mode"].Kind, model.CriterionLogs)
+	sameJSON(t, "secret-mode args", crit["secret-mode"].Args, map[string]any{"container": "web", "wait": true, "matches": []any{"(?m)^secret-mode=400$"}})
+	for _, id := range []string{"config-output", "secret-mode"} {
+		testutil.Equal(t, crit[id].DependsOn, []string{"ready"})
+		testutil.Equal(t, crit[id].Timeout, 30*time.Second)
+	}
+	// secret-unchanged reads the Secret without any prerequisite, so the
+	// redactor learns the value whatever else fails.
+	testutil.Equal(t, crit["secret-unchanged"].Kind, model.CriterionField)
+	testutil.Equal(t, crit["secret-unchanged"].Target, model.ObjectRef{APIVersion: "v1", Kind: "Secret", Namespace: "${namespace}", Name: "site-secret"})
+	testutil.Equal(t, crit["secret-unchanged"].DependsOn == nil, true)
+	sameJSON(t, "secret-unchanged args", crit["secret-unchanged"].Args, map[string]any{"fields": []any{
+		map[string]any{"path": "data['password']", "equals": configVolumeCanary},
+	}})
+	testutil.Equal(t, p.InitialExpected["secret-unchanged"], model.StatusPass)
+
+	// Cases: the solution Pod with exactly one named mistake.
+	creds := func(o map[string]any) map[string]any { return mock02Volume(t, o, "creds")["secret"].(map[string]any) }
+	mutations := map[string]func(map[string]any){
+		"all-keys-mounted": func(o map[string]any) {
+			delete(mock02Volume(t, o, "config")["configMap"].(map[string]any), "items")
+		},
+		"default-secret-mode":  func(o map[string]any) { delete(creds(o), "defaultMode") },
+		"wrong-mount-path":     func(o map[string]any) { mock02Mount(t, o, "config")["mountPath"] = "/etc/siteconf" },
+		"secret-value-as-name": func(o map[string]any) { creds(o)["secretName"] = configVolumeCanary },
+		"secret-recreated":     func(o map[string]any) {},
+		"alternative-item-mode": func(o map[string]any) {
+			delete(creds(o), "defaultMode")
+			creds(o)["items"] = []any{map[string]any{"key": "password", "path": "password", "mode": 256}}
+		},
+		"alternative-readonly-mounts": func(o map[string]any) {
+			mock02Mount(t, o, "config")["readOnly"] = true
+			mock02Mount(t, o, "creds")["readOnly"] = true
+		},
+	}
+	testutil.Equal(t, len(mutations), len(p.Cases))
+	for _, c := range p.Cases {
+		mutate, ok := mutations[c.ID]
+		if !ok {
+			t.Fatalf("no contract for case %s", c.ID)
+		}
+		g := mock02Group(t, p, c.ID, c.Actions)
+		secretValue := configVolumeCanary
+		if c.ID == "secret-recreated" {
+			testutil.Equal(t, g.order, []string{"Secret/site-secret", "Pod/site"})
+			testutil.Equal(t, g.deleted, []string{"Secret/site-secret"})
+			secretValue = nestedString(t, g.objs["Secret/site-secret"], "stringData", "password")
+			if secretValue == configVolumeCanary || secretValue == "" {
+				t.Errorf("case %s must replace the Secret value, has %q", c.ID, secretValue)
+			}
+		} else {
+			testutil.Equal(t, g.order, []string{"Pod/site"})
+			testutil.Equal(t, len(g.deleted), 0)
+		}
+		want := mock02Clone(t, pod)
+		mutate(want)
+		got := g.objs["Pod/site"]
+		sameJSON(t, c.ID, got, want)
+
+		// The criteria this case earns, derived from the Pod's facts.
+		cfg := mock02Volume(t, got, "config")["configMap"].(map[string]any)
+		items := map[string]string{}
+		cfgItems, _ := cfg["items"].([]any)
+		for _, it := range cfgItems {
+			m := it.(map[string]any)
+			items[fmt.Sprint(m["key"])] = fmt.Sprint(m["path"])
+		}
+		sec := creds(got)
+		configOK := cfg["name"] == "site-config" && items["greeting"] == "greeting.txt" && items["motd"] == "motd.txt" && items["internal"] == ""
+		secretOK := sec["secretName"] == "site-secret"
+		ready := configOK && secretOK
+		mode := 420 // the API default 0644
+		if dm, ok := sec["defaultMode"]; ok {
+			mode = int(dm.(float64))
+		}
+		if its, ok := sec["items"].([]any); ok {
+			for _, it := range its {
+				if m := it.(map[string]any); m["key"] == "password" && m["path"] == "password" {
+					if v, ok := m["mode"]; ok {
+						mode = int(v.(float64))
+					}
+				}
+			}
+		}
+		pass := map[string]bool{
+			"config-volume":    configOK,
+			"secret-volume":    secretOK,
+			"ready":            ready,
+			"config-output":    ready && mock02Mount(t, got, "config")["mountPath"] == "/etc/site",
+			"secret-mode":      ready && mock02Mount(t, got, "creds")["mountPath"] == "/etc/site-secret" && mode == 256,
+			"secret-unchanged": secretValue == configVolumeCanary,
+		}
+		for id, ok := range pass {
+			status := model.StatusFail
+			if ok {
+				status = model.StatusPass
+			}
+			if c.Expected[id] != status {
+				t.Errorf("case %s criterion %s: the Pod earns %s, expected %s", c.ID, id, status, c.Expected[id])
+			}
+		}
+	}
+}
+
+// TestMock02LeakGuard proves the leak guard sees the planted Secret value in
+// every rendering, names a finding without the value, and is wired to
+// config-volume-001.
+func TestMock02LeakGuard(t *testing.T) {
+	forbidden := mock02Forbidden["config-volume-001"]
+	testutil.Equal(t, forbidden, []string{configVolumeCanary})
+	score := 1
+	eval := func(res model.CheckResult) model.Evaluation {
+		return model.Evaluation{Results: []model.CheckResult{{CriterionID: "other", Status: model.StatusPass, Points: 1}, res}, Score: &score, MaxScore: 2, Complete: true}
+	}
+	clean := eval(model.CheckResult{CriterionID: "secret-volume", Status: model.StatusFail, Reason: "spec.volumes[name=creds].secret.secretName: got [REDACTED], want site-secret",
+		Evidence: model.Evidence{Expected: map[string]any{"p": "site-secret"}, Actual: map[string]any{"p": "[REDACTED]"}}})
+	if got := evaluationLeaks(clean, forbidden); len(got) != 0 {
+		t.Errorf("a redacted evaluation was reported as leaking: %v", got)
+	}
+	cases := map[string]model.CheckResult{
+		"reason":        {CriterionID: "x", Status: model.StatusFail, Reason: "secretName " + configVolumeCanary + " differs"},
+		"nested actual": {CriterionID: "x", Status: model.StatusFail, Evidence: model.Evidence{Actual: map[string]any{"volumes": []any{map[string]any{"secretName": configVolumeCanary}}}}},
+		"base64 form":   {CriterionID: "x", Status: model.StatusFail, Reason: "data " + base64.StdEncoding.EncodeToString([]byte(configVolumeCanary))},
+	}
+	for name, res := range cases {
+		got := evaluationLeaks(eval(res), forbidden)
+		if len(got) == 0 {
+			t.Errorf("%s: the canary was not detected", name)
+		}
+		for _, finding := range got {
+			if strings.Contains(finding, configVolumeCanary) {
+				t.Errorf("%s: a finding echoes the forbidden value: %q", name, finding)
+			}
+		}
+	}
+}
+
+// ------------------------------------------------------------- fsgroup-001
+
+const fsGroupScript = `while true; do if [ "$(id -u)" = 0 ]; then echo "refusing to run as root"; elif { date > /data/heartbeat; } 2>/dev/null; then echo "write ok"; else echo "write failed"; fi; sleep 3; done`
+
+func mock02PodSpec(t *testing.T, deploy map[string]any) map[string]any {
+	t.Helper()
+	return mock02Specs(t, deploy, "spec", "template", "spec")
+}
+
+func TestMock02FsGroupContracts(t *testing.T) {
+	p := loadGroup(t, []string{"fsgroup-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-fsgroup-001-a jk-fsgroup-001-b]")
+	testutil.Equal(t, len(p.Scope.ClusterResources), 0)
+
+	// Setup: a Deployment with no securityContext at all. The init container
+	// runs as root and makes /data group-writable for group 30001 only.
+	setup := mock02Group(t, p, "setup", p.Setup)
+	testutil.Equal(t, setup.order, []string{"Deployment/ledger-writer"})
+	old := setup.objs["Deployment/ledger-writer"]
+	testutil.Equal(t, nestedString(t, old, "metadata", "namespace"), ns)
+	testutil.Equal(t, nestedString(t, old, "spec", "replicas"), "1")
+	oldSpec := mock02PodSpec(t, old)
+	if _, ok := oldSpec["securityContext"]; ok {
+		t.Error("the setup Pod already has a Pod securityContext")
+	}
+	testutil.Equal(t, fmt.Sprint(oldSpec["terminationGracePeriodSeconds"]), "2")
+	app := mock02PodContainer(t, map[string]any{"spec": oldSpec}, false, "app")
+	prepare := mock02PodContainer(t, map[string]any{"spec": oldSpec}, true, "prepare")
+	for _, c := range []map[string]any{app, prepare} {
+		testutil.Equal(t, c["image"], any(mock02Image))
+		testutil.Equal(t, c["imagePullPolicy"], any("Never"))
+		sameJSON(t, "mounts", c["volumeMounts"], []any{map[string]any{"name": "data", "mountPath": "/data"}})
+	}
+	if _, ok := app["securityContext"]; ok {
+		t.Error("the setup app container already has a securityContext")
+	}
+	sameJSON(t, "app command", app["command"], []any{"sh", "-c", fsGroupScript})
+	sameJSON(t, "prepare command", prepare["command"], []any{"sh", "-c", "chgrp 30001 /data && chmod 2770 /data"})
+	sameJSON(t, "prepare securityContext", prepare["securityContext"], map[string]any{"runAsUser": 0, "runAsGroup": 0, "runAsNonRoot": false})
+	sameJSON(t, "volumes", oldSpec["volumes"], []any{map[string]any{"name": "data", "emptyDir": map[string]any{}}})
+
+	// Solution: the same Deployment with the three Pod-level settings.
+	sol := mock02Group(t, p, "solution", p.Solution)
+	testutil.Equal(t, sol.order, []string{"Deployment/ledger-writer"})
+	testutil.Equal(t, len(sol.deleted), 0)
+	deploy := sol.objs["Deployment/ledger-writer"]
+	sameJSON(t, "solution securityContext", mock02PodSpec(t, deploy)["securityContext"], map[string]any{"runAsUser": 10001, "runAsGroup": 20001, "fsGroup": 30001})
+	wantDeploy := mock02Clone(t, old)
+	mock02PodSpec(t, wantDeploy)["securityContext"] = map[string]any{"runAsUser": 10001, "runAsGroup": 20001, "fsGroup": 30001}
+	sameJSON(t, "solution Deployment", deploy, wantDeploy)
+
+	crit := mock02Criteria(p)
+	ref := model.ObjectRef{APIVersion: "apps/v1", Kind: "Deployment", Namespace: "${namespace}", Name: "ledger-writer"}
+	for _, id := range mock02Order["fsgroup-001"] {
+		testutil.Equal(t, crit[id].Target, ref)
+	}
+	testutil.Equal(t, crit["ready"].Kind, model.CriterionReady)
+	sameJSON(t, "ready args", crit["ready"].Args, map[string]any{"replicas": 1})
+	testutil.Equal(t, crit["ready"].Timeout, 90*time.Second)
+	testutil.Equal(t, crit["ready"].DependsOn == nil, true)
+	for id, want := range map[string]map[string]any{
+		"run-as-user":  {"containers": []any{map[string]any{"name": "app", "run_as_user": 10001}}},
+		"run-as-group": {"containers": []any{map[string]any{"name": "app", "run_as_group": 20001}}},
+		"fs-group":     {"pod": map[string]any{"fs_group": 30001}},
+	} {
+		testutil.Equal(t, crit[id].Kind, model.CriterionSecurityContext)
+		sameJSON(t, id+" args", crit[id].Args, want)
+		testutil.Equal(t, crit[id].DependsOn == nil, true)
+	}
+	for id, want := range map[string]map[string]any{
+		"process-uid": {"behavior": map[string]any{"container": "app", "uid": 10001}},
+		"process-gid": {"behavior": map[string]any{"container": "app", "gid": 20001}},
+	} {
+		testutil.Equal(t, crit[id].Kind, model.CriterionSecurityContext)
+		sameJSON(t, id+" args", crit[id].Args, want)
+		testutil.Equal(t, crit[id].DependsOn, []string{"ready"})
+	}
+	testutil.Equal(t, crit["volume-write"].Kind, model.CriterionLogs)
+	sameJSON(t, "volume-write args", crit["volume-write"].Args, map[string]any{"container": "app", "matches": []any{"(?m)^write ok$"}, "wait": true})
+	testutil.Equal(t, crit["volume-write"].DependsOn, []string{"ready"})
+	testutil.Equal(t, crit["volume-write"].Timeout, 30*time.Second)
+
+	// Cases: the solution Deployment with exactly one named mistake.
+	sc := func(o map[string]any) map[string]any { return mock02PodSpec(t, o)["securityContext"].(map[string]any) }
+	mutations := map[string]func(map[string]any){
+		"root-with-fsgroup": func(o map[string]any) {
+			delete(sc(o), "runAsUser")
+			delete(sc(o), "runAsGroup")
+		},
+		"no-fsgroup":      func(o map[string]any) { delete(sc(o), "fsGroup") },
+		"no-run-as-group": func(o map[string]any) { delete(sc(o), "runAsGroup") },
+		"wrong-fsgroup":   func(o map[string]any) { sc(o)["fsGroup"] = 20001 },
+		"supplemental-instead": func(o map[string]any) {
+			delete(sc(o), "fsGroup")
+			sc(o)["supplementalGroups"] = []any{30001}
+		},
+		"alternative-container-level": func(o map[string]any) {
+			delete(sc(o), "runAsUser")
+			delete(sc(o), "runAsGroup")
+			sc(o)["runAsNonRoot"] = true
+			mock02PodContainer(t, map[string]any{"spec": mock02PodSpec(t, o)}, false, "app")["securityContext"] = map[string]any{"runAsUser": 10001, "runAsGroup": 20001}
+		},
+	}
+	testutil.Equal(t, len(mutations), len(p.Cases))
+	for _, c := range p.Cases {
+		mutate, ok := mutations[c.ID]
+		if !ok {
+			t.Fatalf("no contract for case %s", c.ID)
+		}
+		got, del := mock02Case(t, p, c.ID, "Deployment/ledger-writer")
+		testutil.Equal(t, len(del), 0)
+		want := mock02Clone(t, deploy)
+		mutate(want)
+		sameJSON(t, c.ID, got, want)
+
+		// The criteria this case earns, derived from the effective settings:
+		// the process runs as the user and group of the container (else the
+		// Pod), gid 0 without a group, and can write /data when it is not
+		// root and holds group 30001 (as its gid, as fsGroup or as a
+		// supplemental group).
+		podCtx := sc(got)
+		ctr := map[string]any{}
+		if cc, ok := mock02PodContainer(t, map[string]any{"spec": mock02PodSpec(t, got)}, false, "app")["securityContext"].(map[string]any); ok {
+			ctr = cc
+		}
+		eff := func(key string) (int, bool) {
+			if v, ok := ctr[key]; ok {
+				return int(v.(float64)), true
+			}
+			if v, ok := podCtx[key]; ok {
+				return int(v.(float64)), true
+			}
+			return 0, false
+		}
+		uid, uidSet := eff("runAsUser")
+		gid, gidSet := eff("runAsGroup")
+		fsGroup, _ := podCtx["fsGroup"].(float64)
+		inGroup := gid == 30001 || int(fsGroup) == 30001
+		if supp, ok := podCtx["supplementalGroups"].([]any); ok {
+			for _, g := range supp {
+				inGroup = inGroup || int(g.(float64)) == 30001
+			}
+		}
+		pass := map[string]bool{
+			"ready":        true,
+			"run-as-user":  uidSet && uid == 10001,
+			"run-as-group": gidSet && gid == 20001,
+			"fs-group":     int(fsGroup) == 30001,
+			"process-uid":  uid == 10001,
+			"process-gid":  gid == 20001,
+			"volume-write": uid != 0 && inGroup,
+		}
+		for id, ok := range pass {
+			status := model.StatusFail
+			if ok {
+				status = model.StatusPass
+			}
+			if c.Expected[id] != status {
+				t.Errorf("case %s criterion %s: the Deployment earns %s, expected %s", c.ID, id, status, c.Expected[id])
+			}
+		}
+	}
+}
+
+// ---------------------------------------------------------- pod-log-rbac-001
+
+// mock02RBACAllowed answers a SubjectAccessReview for a ServiceAccount from
+// the Roles, ClusterRoles and bindings of an object set (key Kind/name), the
+// way the RBAC authorizer does for the rules the package uses: a RoleBinding
+// grants within its namespace, a ClusterRoleBinding everywhere; a rule
+// matches a resource by name, by "*" or, for a subresource, by "pods/*".
+func mock02RBACAllowed(state map[string]map[string]any, saNS, sa, namespace, verb, resource, subresource string) bool {
+	full := resource
+	if subresource != "" {
+		full += "/" + subresource
+	}
+	subjectIs := func(b map[string]any) bool {
+		for _, s := range b["subjects"].([]any) {
+			m := s.(map[string]any)
+			if m["kind"] == "ServiceAccount" && m["name"] == sa && m["namespace"] == saNS {
+				return true
+			}
+		}
+		return false
+	}
+	grants := func(role map[string]any) bool {
+		rules, _ := role["rules"].([]any)
+		for _, r := range rules {
+			rule := r.(map[string]any)
+			has := func(key, want string) bool {
+				l, _ := rule[key].([]any)
+				for _, v := range l {
+					if v == want || v == "*" {
+						return true
+					}
+				}
+				return false
+			}
+			if names, _ := rule["resourceNames"].([]any); len(names) > 0 || !has("apiGroups", "") || !has("verbs", verb) {
+				continue
+			}
+			resources, _ := rule["resources"].([]any)
+			for _, rs := range resources {
+				r := rs.(string)
+				if r == "*" || r == full || (strings.HasSuffix(r, "/*") && strings.HasPrefix(full, strings.TrimSuffix(r, "*"))) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for key, obj := range state {
+		var bindingNS string
+		switch {
+		case strings.HasPrefix(key, "RoleBinding/"):
+			meta, _ := obj["metadata"].(map[string]any)
+			bindingNS, _ = meta["namespace"].(string)
+			if namespace == "" || bindingNS != namespace {
+				continue
+			}
+		case strings.HasPrefix(key, "ClusterRoleBinding/"):
+		default:
+			continue
+		}
+		if !subjectIs(obj) {
+			continue
+		}
+		roleRef := obj["roleRef"].(map[string]any)
+		role, ok := state[fmt.Sprint(roleRef["kind"])+"/"+fmt.Sprint(roleRef["name"])]
+		if ok && grants(role) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestMock02PodLogRBACContracts(t *testing.T) {
+	p := loadGroup(t, []string{"pod-log-rbac-001"})[0]
+	f, err := problem.Freeze(p, 1)
+	testutil.NoError(t, err)
+	ns := f.Namespace
+	testutil.Equal(t, fmt.Sprint(p.Parameters["namespace"]), "[jk-pod-log-rbac-001-a jk-pod-log-rbac-001-b]")
+	testutil.Equal(t, p.Scope.ClusterResources, []model.ObjectRef{
+		{APIVersion: "rbac.authorization.k8s.io/v1", Kind: "ClusterRole", Name: "jk-pod-lister"},
+		{APIVersion: "rbac.authorization.k8s.io/v1", Kind: "ClusterRoleBinding", Name: "jk-pod-lister"},
+	})
+
+	// Setup: a ServiceAccount whose access is too wide in two places.
+	setup := mock02Group(t, p, "setup", p.Setup)
+	testutil.Equal(t, setup.order, []string{"ServiceAccount/log-viewer", "Role/pod-access", "RoleBinding/pod-access", "ClusterRole/jk-pod-lister", "ClusterRoleBinding/jk-pod-lister"})
+	for _, key := range setup.order {
+		if !strings.HasPrefix(key, "ClusterRole") {
+			testutil.Equal(t, nestedString(t, setup.objs[key], "metadata", "namespace"), ns)
+		}
+	}
+	rule := func(group string, resources []any, verbs ...string) map[string]any {
+		vs := make([]any, len(verbs))
+		for i, v := range verbs {
+			vs[i] = v
+		}
+		return map[string]any{"apiGroups": []any{group}, "resources": resources, "verbs": vs}
+	}
+	sameJSON(t, "setup Role rules", setup.objs["Role/pod-access"]["rules"], []any{rule("", []any{"pods"}, "get", "list", "watch", "delete")})
+	sameJSON(t, "setup ClusterRole rules", setup.objs["ClusterRole/jk-pod-lister"]["rules"], []any{rule("", []any{"pods"}, "get", "list")})
+	subject := func(name string) []any {
+		return []any{map[string]any{"kind": "ServiceAccount", "name": name, "namespace": ns}}
+	}
+	sameJSON(t, "setup RoleBinding", map[string]any{"subjects": setup.objs["RoleBinding/pod-access"]["subjects"], "roleRef": setup.objs["RoleBinding/pod-access"]["roleRef"]},
+		map[string]any{"subjects": subject("log-viewer"), "roleRef": map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": "pod-access"}})
+	sameJSON(t, "setup ClusterRoleBinding", map[string]any{"subjects": setup.objs["ClusterRoleBinding/jk-pod-lister"]["subjects"], "roleRef": setup.objs["ClusterRoleBinding/jk-pod-lister"]["roleRef"]},
+		map[string]any{"subjects": subject("log-viewer"), "roleRef": map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "jk-pod-lister"}})
+
+	// Criteria: eight authorization criteria on the ServiceAccounts.
+	crit := mock02Criteria(p)
+	logViewer := model.ObjectRef{APIVersion: "v1", Kind: "ServiceAccount", Namespace: "${namespace}", Name: "log-viewer"}
+	type chk = map[string]any
+	wantChecks := map[string][]any{
+		"get-pods":      {chk{"verb": "get", "resource": "pods", "allowed": true}},
+		"get-logs":      {chk{"verb": "get", "resource": "pods", "subresource": "log", "allowed": true}},
+		"no-list-watch": {chk{"verb": "list", "resource": "pods", "allowed": false}, chk{"verb": "watch", "resource": "pods", "allowed": false}},
+		"no-delete":     {chk{"verb": "delete", "resource": "pods", "allowed": false}, chk{"verb": "deletecollection", "resource": "pods", "allowed": false}},
+		"no-exec":       {chk{"verb": "create", "resource": "pods", "subresource": "exec", "allowed": false}, chk{"verb": "get", "resource": "pods", "subresource": "exec", "allowed": false}},
+		"one-namespace": {
+			chk{"verb": "get", "resource": "pods", "namespace": "kube-system", "allowed": false},
+			chk{"verb": "get", "resource": "pods", "subresource": "log", "namespace": "kube-system", "allowed": false},
+			chk{"verb": "get", "resource": "pods", "cluster_scope": true, "allowed": false},
+		},
+		"nothing-else": {chk{"verb": "get", "resource": "secrets", "allowed": false}, chk{"verb": "get", "resource": "configmaps", "allowed": false}, chk{"verb": "get", "resource": "services", "allowed": false}},
+		"default-sa":   {chk{"verb": "get", "resource": "pods", "allowed": false}, chk{"verb": "get", "resource": "pods", "subresource": "log", "allowed": false}},
+	}
+	for _, id := range mock02Order["pod-log-rbac-001"] {
+		c := crit[id]
+		testutil.Equal(t, c.Kind, model.CriterionAuthorization)
+		testutil.Equal(t, c.DependsOn == nil, true)
+		want := logViewer
+		if id == "default-sa" {
+			want.Name = "default"
+		}
+		testutil.Equal(t, c.Target, want)
+		sameJSON(t, id+" args", c.Args, map[string]any{"checks": wantChecks[id]})
+	}
+
+	// The effective rights of every state, evaluated offline with the RBAC
+	// rules, must give each stage its expected vector.
+	evaluate := func(label string, state map[string]map[string]any, expected map[string]string) {
+		t.Helper()
+		for id, checks := range wantChecks {
+			sa := "log-viewer"
+			if id == "default-sa" {
+				sa = "default"
+			}
+			ok := true
+			for _, raw := range checks {
+				ch := raw.(chk)
+				namespace := ns
+				if n, _ := ch["namespace"].(string); n != "" {
+					namespace = n
+				}
+				if cs, _ := ch["cluster_scope"].(bool); cs {
+					namespace = ""
+				}
+				sub, _ := ch["subresource"].(string)
+				got := mock02RBACAllowed(state, ns, sa, namespace, ch["verb"].(string), ch["resource"].(string), sub)
+				if got != ch["allowed"].(bool) {
+					ok = false
+				}
+			}
+			status := model.StatusFail
+			if ok {
+				status = model.StatusPass
+			}
+			if expected[id] != status {
+				t.Errorf("%s criterion %s: the objects earn %s, expected %s", label, id, status, expected[id])
+			}
+		}
+	}
+	state := map[string]map[string]any{}
+	for key, o := range setup.objs {
+		state[key] = o
+	}
+	evaluate("initial", state, p.InitialExpected)
+
+	apply := func(actions []model.Action) map[string]map[string]any {
+		t.Helper()
+		next := map[string]map[string]any{}
+		for key, o := range setup.objs {
+			next[key] = o
+		}
+		steps, objs := mock02Steps(t, p, actions)
+		for _, s := range steps {
+			switch {
+			case strings.HasPrefix(s, "delete "):
+				delete(next, strings.TrimPrefix(s, "delete "))
+			case strings.HasPrefix(s, "apply "):
+				key := strings.TrimPrefix(s, "apply ")
+				next[key] = objs[key]
+			default:
+				t.Fatalf("unexpected step %q", s)
+			}
+		}
+		return next
+	}
+	solved := apply(p.Solution)
+	evaluate("solution", solved, func() map[string]string {
+		all := map[string]string{}
+		for _, id := range mock02Order["pod-log-rbac-001"] {
+			all[id] = model.StatusPass
+		}
+		return all
+	}())
+	sameJSON(t, "solution Role rules", solved["Role/pod-access"]["rules"], []any{rule("", []any{"pods"}, "get"), rule("", []any{"pods/log"}, "get")})
+	if _, ok := solved["ClusterRoleBinding/jk-pod-lister"]; ok {
+		t.Error("the solution leaves the ClusterRoleBinding")
+	}
+	if _, ok := solved["RoleBinding/pod-access"]; !ok {
+		t.Error("the solution removes the RoleBinding")
+	}
+
+	// Cases: each differs from the solution in the named way only.
+	wantRules := map[string][]any{
+		"logs-added-only":      {rule("", []any{"pods"}, "get", "list", "watch", "delete"), rule("", []any{"pods/log"}, "get")},
+		"subresource-wildcard": {rule("", []any{"pods", "pods/*"}, "get")},
+		"cluster-binding-kept": {rule("", []any{"pods"}, "get"), rule("", []any{"pods/log"}, "get")},
+		"bound-to-default":     {rule("", []any{"pods"}, "get"), rule("", []any{"pods/log"}, "get")},
+		"all-resources":        {rule("", []any{"*"}, "get")},
+	}
+	for _, c := range p.Cases {
+		after := apply(c.Actions)
+		evaluate("case "+c.ID, after, c.Expected)
+		_, crb := after["ClusterRoleBinding/jk-pod-lister"]
+		switch c.ID {
+		case "cluster-binding-kept", "logs-added-only":
+			testutil.Equal(t, crb, true)
+		default:
+			testutil.Equal(t, crb, false)
+		}
+		if rules, ok := wantRules[c.ID]; ok {
+			sameJSON(t, c.ID+" Role rules", after["Role/pod-access"]["rules"], rules)
+		}
+		if c.ID == "bound-to-default" {
+			sameJSON(t, c.ID+" RoleBinding subjects", after["RoleBinding/pod-access"]["subjects"], []any{map[string]any{"kind": "ServiceAccount", "name": "default", "namespace": ns}})
+		}
+	}
+}
+
 // ------------------------------------------------------------------ coverage
 
-// TestMock02ContentCoverage pins the design-build-2, deployment-2
-// and observability-2 groups of curriculum/coverage.yaml.
+// TestMock02ContentCoverage pins the design-build-2, deployment-2,
+// observability-2 and environment-security-2 groups of curriculum/coverage.yaml.
 func TestMock02ContentCoverage(t *testing.T) {
 	want := map[string]struct {
 		domain   string
 		points   int
 		problems []string
 	}{
-		"design-build-2":  {model.DomainDesignBuild, 16, mock02DesignBuildIDs},
-		"deployment-2":    {model.DomainDeployment, 15, mock02DeploymentIDs},
-		"observability-2": {model.DomainObservability, 10, mock02ObservabilityIDs},
+		"design-build-2":         {model.DomainDesignBuild, 16, mock02DesignBuildIDs},
+		"deployment-2":           {model.DomainDeployment, 15, mock02DeploymentIDs},
+		"observability-2":        {model.DomainObservability, 10, mock02ObservabilityIDs},
+		"environment-security-2": {model.DomainEnvironmentSecurity, 25, mock02SecurityIDs},
 	}
 	found := map[string]int{}
 	for _, g := range readCoverageGroups(t) {
@@ -1575,5 +2497,5 @@ func TestMock02ContentCoverage(t *testing.T) {
 		testutil.Equal(t, g.Points, w.points)
 		testutil.Equal(t, g.Problems, w.problems)
 	}
-	testutil.Equal(t, found, map[string]int{"design-build-2": 1, "deployment-2": 1, "observability-2": 1})
+	testutil.Equal(t, found, map[string]int{"design-build-2": 1, "deployment-2": 1, "observability-2": 1, "environment-security-2": 1})
 }
