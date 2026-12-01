@@ -1013,7 +1013,7 @@ func TestMock02HelmRollbackContracts(t *testing.T) {
 		"notes-only":          {notes},
 		"alternative-upgrade": append(slices.Clone(ok), notes),
 		"reinstall": {"delete Deployment/ledger-web", "delete Secret/sh.helm.release.v1.ledger.v1", "delete Secret/sh.helm.release.v1.ledger.v2",
-			"helm install ledger chart values=[]", notes},
+			"apply Secret/sh.helm.release.v1.ledger.v1", "apply Deployment/ledger-web", notes},
 	}
 	testutil.Equal(t, len(caseSteps), len(p.Cases))
 	for _, c := range p.Cases {
@@ -1024,6 +1024,9 @@ func TestMock02HelmRollbackContracts(t *testing.T) {
 		// alternative upgrade has its own.
 		if d, applied := objs["Deployment/ledger-web"]; applied {
 			sameJSON(t, c.ID+" Deployment", d, sol["Deployment/ledger-web"])
+		}
+		if c.ID == "reinstall" {
+			checkRecord("reinstall v1", objs["Secret/sh.helm.release.v1.ledger.v1"], 1, "deployed", "Install complete", nil)
 		}
 		for _, v := range []string{"v2", "v3"} {
 			key := "Secret/sh.helm.release.v1.ledger." + v

@@ -259,12 +259,15 @@
           }
         },
         {
-          "kind": "helm",
+          "kind": "apply",
           "args": {
-            "operation": "install",
-            "release": "ledger",
-            "chart": "chart",
-            "values": []
+            "path": "cases/reinstall-release.yaml"
+          }
+        },
+        {
+          "kind": "apply",
+          "args": {
+            "path": "solution/deployment.yaml"
           }
         },
         {
